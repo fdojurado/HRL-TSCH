@@ -66,6 +66,8 @@ class TSCHScheduleTable():
     def add_tsch_schedule(self, schedule_type, ch, ts, dst=None) -> TSCHSchedule:
         if self.tsch_schedules.get((ch, ts)):
             return
+        if self.timeslot_free(ts) is False:
+            return
         logger.debug(
             f'Node {self.node.id}: add TSCH schedule of type {schedule_type} at ch {ch}, ts {ts} and dst {dst}')
         tsch_schedule = TSCHSchedule(
