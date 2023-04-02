@@ -23,10 +23,9 @@ import gym
 
 import numpy as np
 
-from sdwsn_controller.config import REWARD_PROCESSORS, TSCH_SCHEDULERS, ROUTING_ALGO, SINK_COMMUNICATION
+from sdwsn_controller.config import REWARD_PROCESSORS, TSCH_SCHEDULERS, ROUTING_ALGO, SINK_COMMUNICATION, ENV
 from sdwsn_controller.reinforcement_learning.reinforcement_learning import ReinforcementLearning
 from sdwsn_controller.sink_communication.sink_abc import SinkABC
-from sdwsn_controller.reinforcement_learning.env import Env
 from sdwsn_controller.mqtt.app_layer import AppLayer
 from sdwsn_controller.network.network import Network
 
@@ -84,11 +83,15 @@ class BaseController(ABC):
             network=self.network,
         )
 
-        # Reinforcement learning module
-        env = Env(
+        # Reinforcement learning environment
+        env_class = ENV[config.reinforcement_learning.env]
+        env = env_class(
             # config.reinforcement_learning.id,
+            config=config,
             controller=self,
-            max_slotframe_size=config.tsch.max_slotframe
+            network=self.network,
+            max_ch=config.tsch.max_channel,
+            max_sf=config.tsch.max_slotframe
         )
         env = gym.wrappers.TimeLimit(
             env,

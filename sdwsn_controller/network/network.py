@@ -234,14 +234,14 @@ class Network:
         max_rows = self.tsch_last_ch()
         # Create a pandas dataframe
         df = pd.DataFrame(index=range(max_rows+1),
-                          columns=range(max_columns+1))
-
+                          columns=range(max_columns+1), dtype=str)
+        df.fillna('', inplace=True)
         for node in self.nodes.values():
             for sch in node.tsch_get().values():
                 if sch.schedule_type == 1:  # Tx?
                     dst_id = sch.dst_id
                     dst = self.nodes_get(dst_id).sid
-                    df.iloc[sch.ch, sch.ts] = f"({node.sid}-{dst})"
+                    df.iloc[sch.ch, sch.ts] += f"({node.sid}-{dst})"
 
         df.fillna('-', inplace=True)
 
@@ -266,13 +266,30 @@ class Network:
             row += [str(x) for x in value_list]
             table.add_row(*row)
 
-        logger.debug(f"TSCH schedules table grid\n{common.log_table(table)}")
+        logger.info(f"TSCH schedules table grid\n{common.log_table(table)}")
 
     def tsch_clear(self):
         for node in self.nodes.values():
             node.tsch_clear()
 
-    def tsch_schedules(self):
+    def tsch_network_schedules(self) -> np.ndarray:
+        # Get the last active timeslot and channel
+        max_columns = self.tsch_max_sf
+        max_rows = self.tsch_max_ch
+        # Create an empty array
+        tsch_schedules_array = np.empty((max_rows, max_columns), dtype=object)
+        for i in range(max_rows):
+            for j in range(max_columns):
+                tsch_schedules_array[i, j] = []
+        for node in self.nodes.values():
+            for sch in node.tsch_get().values():
+                if sch.schedule_type == 1:  # Tx?
+                    dst_id = sch.dst_id
+                    tsch_schedules_array[sch.ch, sch.ts].append(
+                        (node.id, dst_id))
+        return tsch_schedules_array
+
+    def tsch_nodes_schedules(self):
         routes = {}
         for node_id, schedules in self.nodes.items():
             routes[node_id] = schedules.tsch_get()
@@ -283,7 +300,7 @@ class Network:
         sent = 0
         num_pkts = 0
         payload = None
-        for node_id, schedules in self.tsch_schedules().items():
+        for node_id, schedules in self.tsch_nodes_schedules().items():
             for schedule in schedules.values():
                 ch = schedule.ch
                 ts = schedule.ts

@@ -18,10 +18,12 @@
 # Default values
 DEFAULT_REWARD_PROCESSOR = "EmulatedRewardProcessing"
 DEFAULT_MAX_EPISODE_STEPS = 100
+DEFAULT_ENV = "SlotFrameEnv"
 
 # Keys in the JSON configuration file
 REWARD_PROCESSOR = "reward_processor"
 MAX_EPISODE_STEPS = "max_episode_steps"
+ENV = "env"
 
 
 class REINFORCEMENTLEARNINGConfig:
@@ -36,7 +38,8 @@ class REINFORCEMENTLEARNINGConfig:
     """
 
     def __init__(self, reward_processor=None,
-                 max_episode_steps=None):
+                 max_episode_steps=None,
+                 env=None):
         """Initialize a :class:`.MQTTAuthConfig` object.
 
         Args:
@@ -49,6 +52,7 @@ class REINFORCEMENTLEARNINGConfig:
         """
         self.reward_processor = reward_processor
         self.max_episode_steps = max_episode_steps
+        self.env = env
 
     @classmethod
     def from_json(cls, json_object=None):
@@ -79,5 +83,6 @@ class REINFORCEMENTLEARNINGConfig:
             reward_processor=json_object.get(
                 REWARD_PROCESSOR, DEFAULT_REWARD_PROCESSOR),
             max_episode_steps=json_object.get(
-                MAX_EPISODE_STEPS, DEFAULT_MAX_EPISODE_STEPS)
+                MAX_EPISODE_STEPS, DEFAULT_MAX_EPISODE_STEPS),
+            env=json_object.get(ENV, DEFAULT_ENV)
         )

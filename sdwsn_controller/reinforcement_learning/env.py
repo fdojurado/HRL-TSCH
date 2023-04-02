@@ -31,22 +31,23 @@ common_size = 31
 control_plane_size = 27
 
 
-class Env(gym.Env):
+class SlotFrameEnv(gym.Env):
     """Custom SDWSN Environment that follows gym interface"""
     metadata = {'render.modes': ['human']}
 
     def __init__(
             self,
             # simulation_name: str,
+            config,
             controller: object,
-            max_slotframe_size: None,
+            **kwargs
             # folder: str = './figures/'
     ):
-        super(Env, self).__init__()
+        super(SlotFrameEnv, self).__init__()
         # assert isinstance(simulation_name, str)
         # assert isinstance(folder, str)
         self.controller = controller
-
+        max_slotframe_size = config.tsch.max_slotframe
         assert isinstance(max_slotframe_size, int)
         self.max_slotframe_size = max_slotframe_size
         # self.folder = folder

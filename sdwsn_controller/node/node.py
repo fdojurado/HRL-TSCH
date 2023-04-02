@@ -143,7 +143,7 @@ class Node():
         self.tsch_schedules.print()
 
     def tsch_add_link(self, schedule_type, ch, ts, dst=None):
-        self.tsch_schedules.add_tsch_schedule(
+        return self.tsch_schedules.add_tsch_schedule(
             schedule_type=schedule_type, ch=ch, ts=ts, dst=dst)
 
     def tsch_get(self):

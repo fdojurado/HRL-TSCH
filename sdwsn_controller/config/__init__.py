@@ -22,6 +22,8 @@ from sdwsn_controller.reinforcement_learning.numerical_reward_processing import 
 from sdwsn_controller.config.performance_metrics import \
     PERFORMANCEMETRICSConfig
 from sdwsn_controller.config.reinforcement_learning import REINFORCEMENTLEARNINGConfig
+from sdwsn_controller.reinforcement_learning.env import SlotFrameEnv
+from sdwsn_controller.reinforcement_learning.rl_tsch_scheduler_env import RLTSCHSchedulerEnv
 
 
 from sdwsn_controller.tsch.contention_free_scheduler import ContentionFreeScheduler
@@ -59,6 +61,11 @@ TSCH_SCHEDULERS = {
 
 ROUTING_ALGO = {
     "Dijkstra": Dijkstra
+}
+
+ENV = {
+    "slotframeEnv": SlotFrameEnv,
+    "RLTSCHSchedulerEnv": RLTSCHSchedulerEnv
 }
 
 from sdwsn_controller.controller.container_controller import ContainerController
