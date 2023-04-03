@@ -146,6 +146,10 @@ class Node():
         return self.tsch_schedules.add_tsch_schedule(
             schedule_type=schedule_type, ch=ch, ts=ts, dst=dst)
 
+    def tsch_remove_link(self, ch, ts):
+        return self.tsch_schedules.remove_tsch_schedule(
+            ch=ch, ts=ts)
+
     def tsch_get(self):
         return self.tsch_schedules.tsch_schedules
 

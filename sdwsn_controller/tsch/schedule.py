@@ -80,6 +80,8 @@ class TSCHScheduleTable():
         return tsch_schedule
 
     def remove_tsch_schedule(self, ch, ts):
+        if not self.tsch_schedules.get((ch, ts)):
+            return
         logger.debug(
             f"Node {self.node.id}: remove TSCH schedule, ch {ch}, ts {ts}")
         if (ch, ts) in self.tsch_schedules:

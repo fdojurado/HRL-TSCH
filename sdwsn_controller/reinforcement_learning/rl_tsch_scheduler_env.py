@@ -29,10 +29,13 @@ from sdwsn_controller.node.node import Node
 class Link:
     def __init__(
             self,
+            # 0 add, 1 remove
+            action: int,
             link: tuple,
             ch: int,
             ts: int
     ) -> None:
+        self.action = action
         self.link = link
         self.ch = ch
         self.ts = ts
@@ -50,7 +53,7 @@ class RLTSCHSchedulerEnv(gym.Env):
     ) -> None:
         super(RLTSCHSchedulerEnv, self).__init__()
         # Routing paths
-        self.paths  = {}
+        self.paths = {}
         # Variable to control the environment initialization
         self.env_running = False
         # We need to define explicitly the number of sensor nodes
@@ -65,13 +68,17 @@ class RLTSCHSchedulerEnv(gym.Env):
         self.actions_dict = {}
         self._initialize_prime_assignments(self.number_sensors)
         count = 0
-        for pair in self.pairs:
-            for ch in range(self.max_ch):
-                for ts in range(self.max_sf):
-                    self.actions_dict[count] = Link(pair, ch, ts)
-                    count += 1
-        # for key, value in self.actions_dict.items():
-        #     print(f'{key}, -> {value.link}, {value.ch}, {value.ts}')
+        action_type = 0
+        for _ in range(2):
+            for pair in self.pairs:
+                for ch in range(self.max_ch):
+                    for ts in range(self.max_sf):
+                        self.actions_dict[count] = Link(
+                            action_type, pair, ch, ts)
+                        count += 1
+            action_type += 1
+        for key, value in self.actions_dict.items():
+            print(f'{key}, -> {value.action}, {value.link}, {value.ch}, {value.ts}')
         # These are the total of combinations of links, ch, ts
         n_actions = len(self.actions_dict)
         self.action_space = spaces.Discrete(n_actions)
@@ -173,26 +180,38 @@ class RLTSCHSchedulerEnv(gym.Env):
     def step(self, action: int):
         # Execute one time step within the environment
         # action is the index of combination of link, ch, ts
+        action_type = self.actions_dict[action].action
         link = self.actions_dict[action].link
         ch = self.actions_dict[action].ch
         ts = self.actions_dict[action].ts
         src = self.network.nodes_get(link[0])
         dst = self.network.nodes_get(link[1])
-        print(f"action: {action}, link: {link}, ch: {ch}, ts: {ts}")
+        print(
+            f"action #: {action}, type: {action_type}, link: {link}, \
+            ch: {ch}, ts: {ts}")
         # Check if the link exist in the routing table, otherwise we penalize
         # otherwise we penalize the action
-
-        # We first add the Tx link at the given timeslot
-        add_tx = src.tsch_add_link(
-            cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
-        # We penalize the action if the Tx slot cannot be added
-        if add_tx is None:
-            return None, -4, True, {}
-        # Add Rx slot
-        add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
-        # We penalize the action if the Rx slot cannot be added
-        if add_rx is None:
-            return None, -4, True, {}
+        if action_type == 0:
+            # We first add the Tx link at the given timeslot
+            add_tx = src.tsch_add_link(
+                cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
+            # We penalize the action if the Tx slot cannot be added
+            if add_tx is None:
+                return None, -4, True, {}
+            # Add Rx slot
+            add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
+            # We penalize the action if the Rx slot cannot be added
+            if add_rx is None:
+                return None, -4, True, {}
+        else:
+            # We first remove the Tx link at the given timeslot
+            remove_tx = src.tsch_remove_link(ch=ch, ts=ts)
+            if remove_tx is None:
+                return None, -4, True, {}
+            # Remove Rx slot
+            remove_rx = dst.tsch_remove_link(ch=ch, ts=ts)
+            if remove_rx is None:
+                return None, -4, True, {}
         # All good, we can now run the simulation
         self.controller.send_tsch_schedules()
         # We now wait until we reach the processing_window
