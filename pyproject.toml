@@ -44,7 +44,7 @@ keywords = [
 # dynamic = ["dependencies"]
 
 dependencies = [
-    'stable-baselines3[extra]',
+    'stable-baselines3',
     'matplotlib',
     'docker',
     'gym',

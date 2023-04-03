@@ -46,7 +46,7 @@ def train(env, log_dir, callback):
     model = PPO("MlpPolicy", env,
                 tensorboard_log=log_dir, verbose=1)
 
-    model.learn(total_timesteps=int(50e4),
+    model.learn(total_timesteps=int(10e3),
                 tb_log_name='training', callback=callback)
     # Let's save the model
     path = "".join([log_dir, "ppo_sdwsn"])

@@ -356,7 +356,7 @@ class Network:
                 rssi = nbr.rssi
                 neighbor_matrix[int(src)][int(dst)] = rssi
         matrix = neighbor_matrix * -1
-        graph = nx.from_numpy_array(matrix, create_using=nx.DiGraph)
+        graph = nx.from_numpy_array(matrix)
         graph.remove_nodes_from(list(nx.isolates(graph)))
         return graph
 

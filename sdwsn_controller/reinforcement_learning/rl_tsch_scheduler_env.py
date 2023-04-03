@@ -24,6 +24,13 @@ from functools import reduce
 
 from sdwsn_controller.tsch.schedule import cell_type
 from sdwsn_controller.node.node import Node
+from sdwsn_controller.routing.shortest_path import ShortestPath
+from sdwsn_controller.routing.mst import MinimumSpanningTree
+
+ROUTING_PROTOCOLS = {
+    "ShortestPath" :  ShortestPath,
+    "MST": MinimumSpanningTree
+}
 
 
 class Link:
@@ -77,6 +84,8 @@ class RLTSCHSchedulerEnv(gym.Env):
                             action_type, pair, ch, ts)
                         count += 1
             action_type += 1
+        # Add another action to do nothing
+        self.actions_dict[count] = Link(2, (0, 0), 0, 0)
         for key, value in self.actions_dict.items():
             print(f'{key}, -> {value.action}, {value.link}, {value.ch}, {value.ts}')
         # These are the total of combinations of links, ch, ts
@@ -191,27 +200,32 @@ class RLTSCHSchedulerEnv(gym.Env):
             ch: {ch}, ts: {ts}")
         # Check if the link exist in the routing table, otherwise we penalize
         # otherwise we penalize the action
-        if action_type == 0:
-            # We first add the Tx link at the given timeslot
-            add_tx = src.tsch_add_link(
-                cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
-            # We penalize the action if the Tx slot cannot be added
-            if add_tx is None:
-                return None, -4, True, {}
-            # Add Rx slot
-            add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
-            # We penalize the action if the Rx slot cannot be added
-            if add_rx is None:
-                return None, -4, True, {}
-        else:
-            # We first remove the Tx link at the given timeslot
-            remove_tx = src.tsch_remove_link(ch=ch, ts=ts)
-            if remove_tx is None:
-                return None, -4, True, {}
-            # Remove Rx slot
-            remove_rx = dst.tsch_remove_link(ch=ch, ts=ts)
-            if remove_rx is None:
-                return None, -4, True, {}
+        match action_type:
+            case 0:
+                # We first add the Tx link at the given timeslot
+                add_tx = src.tsch_add_link(
+                    cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
+                # We penalize the action if the Tx slot cannot be added
+                if add_tx is None:
+                    return None, -4, True, {}
+                # Add Rx slot
+                add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
+                # We penalize the action if the Rx slot cannot be added
+                if add_rx is None:
+                    return None, -4, True, {}
+            case 1:
+                # We first remove the Tx link at the given timeslot
+                remove_tx = src.tsch_remove_link(ch=ch, ts=ts)
+                if remove_tx is None:
+                    return None, -4, True, {}
+                # Remove Rx slot
+                remove_rx = dst.tsch_remove_link(ch=ch, ts=ts)
+                if remove_rx is None:
+                    return None, -4, True, {}
+            case 2:
+                #  We send the current schedule to all nodes
+                print("sending current schedule")
+                pass
         # All good, we can now run the simulation
         self.controller.send_tsch_schedules()
         # We now wait until we reach the processing_window
@@ -233,15 +247,21 @@ class RLTSCHSchedulerEnv(gym.Env):
 
     def reset(self):
         print("resetting environment")
+        # Select the routing protocol to run
+        select_routing_protocol = random.choice(list(ROUTING_PROTOCOLS))
+        print(f"selected routing protocol: {select_routing_protocol}")
+        # Set the routing protocol
+        routing_protocol_class = ROUTING_PROTOCOLS[select_routing_protocol]
         # Reset the state of the environment to an initial state
+        self.controller.router = routing_protocol_class(self.network)
         if not self.env_running:
             self.controller.reset()
             self.env_running = True
             self.controller.wait()
-            # We get the network links, useful when calculating the routing
-            G = self.controller.get_network_links()
-            # Run the ShortestPath algorithm with the current links
-            self.paths = self.controller.compute_routes(G)
+        # We get the network links, useful when calculating the routing
+        G = self.controller.get_network_links()
+        # Run the ShortestPath algorithm with the current links
+        self.paths = self.controller.compute_routes(G)
         # Set the initial SF size, this has to be greater that the # sensors
         slotframe_size = 17
         # We now set the TSCH schedules for the current routing
