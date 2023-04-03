@@ -29,7 +29,7 @@ from sdwsn_controller.reinforcement_learning.rl_tsch_scheduler_env import RLTSCH
 from sdwsn_controller.tsch.contention_free_scheduler import ContentionFreeScheduler
 from sdwsn_controller.tsch.hard_coded_schedule import HardCodedScheduler
 
-from sdwsn_controller.routing.dijkstra import Dijkstra
+from sdwsn_controller.routing.shortest_path import ShortestPath
 
 
 from sdwsn_controller.exceptions import ConfigurationFileNotFoundError
@@ -60,7 +60,7 @@ TSCH_SCHEDULERS = {
 }
 
 ROUTING_ALGO = {
-    "Dijkstra": Dijkstra
+    "ShortestPath": ShortestPath
 }
 
 ENV = {
@@ -252,7 +252,7 @@ class SDWSNControllerConfig:
                 "slot_duration": 10
             },
             "routing": {
-                "algo": "Dijkstra"
+                "algo": "ShortestPath"
             },
             "contiki": {
                 "simulation_folder": "examples/elise",

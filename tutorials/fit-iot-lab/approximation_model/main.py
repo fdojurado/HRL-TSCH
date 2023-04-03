@@ -18,7 +18,7 @@ from sdwsn_controller.network.network import Network
 from sdwsn_controller.reinforcement_learning.reward_processing \
     import EmulatedRewardProcessing
 from sdwsn_controller.result_analysis import run_analysis
-from sdwsn_controller.routing.dijkstra import Dijkstra
+from sdwsn_controller.routing.shortest_path import ShortestPath
 from sdwsn_controller.controller.fit_iot_lab_controller import FitIoTLABController
 from sdwsn_controller.tsch.hard_coded_schedule import HardCodedScheduler
 from stable_baselines3.common.monitor import Monitor
@@ -240,7 +240,7 @@ def launch_controller(args):
     reward_processor = EmulatedRewardProcessing(network=network)
 
     # Routing algorithm
-    routing = Dijkstra()
+    routing = ShortestPath()
 
     controller = FitIoTLABController(
         network=network,

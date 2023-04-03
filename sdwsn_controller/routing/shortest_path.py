@@ -21,12 +21,12 @@ import logging
 logger = logging.getLogger(f'main.{__name__}')
 
 
-class Dijkstra(Router):
+class ShortestPath(Router):
     def __init__(
             self,
             network
     ):
-        self.__name = "Dijkstra"
+        self.__name = "ShortestPath"
         super().__init__(
             network=network
         )
@@ -47,7 +47,7 @@ class Dijkstra(Router):
                 try:
                     node_path = nx.dijkstra_path(
                         G, node.id, 1, weight='weight')
-                    logger.debug("dijkstra path")
+                    logger.debug("ShortestPath path")
                     logger.debug(node_path)
                     path[node.id] = node_path
                     # TODO: find a way to avoid forcing the last addr of

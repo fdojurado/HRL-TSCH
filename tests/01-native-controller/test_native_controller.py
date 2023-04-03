@@ -40,7 +40,7 @@ def run_data_plane(controller):
     # We get the network links, useful when calculating the routing
     G = controller.get_network_links()
     assert nx.is_empty(G) is False
-    # Run the dijkstra algorithm with the current links
+    # Run the ShortestPath algorithm with the current links
     path = controller.compute_routes(G)
     assert len(path) != set()
     # Set the slotframe size - (Max # of sensor in WSN is 10)

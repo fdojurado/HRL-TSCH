@@ -117,7 +117,7 @@ class SlotFrameEnv(gym.Env):
         self.controller.wait()
         # We get the network links, useful when calculating the routing
         G = self.controller.get_network_links()
-        # Run the dijkstra algorithm with the current links
+        # Run the ShortestPath algorithm with the current links
         path = self.controller.compute_routes(G)
         # Set the initial SF size, this has to be greater that the # sensors
         slotframe_size = 15

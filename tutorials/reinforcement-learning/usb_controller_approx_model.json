@@ -25,7 +25,7 @@
         "slot_duration": 10
     },
     "routing": {
-        "algo": "Dijkstra"
+        "algo": "ShortestPath"
     },
     "reinforcement_learning": {
         "reward_processor": "EmulatedRewardProcessing",

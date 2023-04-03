@@ -58,7 +58,7 @@ class ROUTINGConfig:
 
         The JSON object should have the following format:
 
-         "algo": "Dijkstra"
+         "algo": "ShortestPath"
         """
         if json_object is None:
             json_object = {}

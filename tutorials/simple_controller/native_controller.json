@@ -16,7 +16,7 @@
         "slot_duration": 10
     },
     "routing": {
-        "algo": "Dijkstra"
+        "algo": "ShortestPath"
     },
     "contiki": {
         "script_folder": "examples/elise",
