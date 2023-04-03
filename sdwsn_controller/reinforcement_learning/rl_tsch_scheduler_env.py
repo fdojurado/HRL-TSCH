@@ -28,7 +28,7 @@ from sdwsn_controller.routing.shortest_path import ShortestPath
 from sdwsn_controller.routing.mst import MinimumSpanningTree
 
 ROUTING_PROTOCOLS = {
-    "ShortestPath" :  ShortestPath,
+    "ShortestPath":  ShortestPath,
     "MST": MinimumSpanningTree
 }
 
@@ -148,6 +148,15 @@ class RLTSCHSchedulerEnv(gym.Env):
         # print(f"prime numbers multiplication: {result}")  # Output: 120
         return result
 
+    def _list_of_rt_links(self):
+        list_rt_pairs = []
+        for node, routes in self.network.routes_get().items():
+            for route in routes.values():
+                route_pair = (
+                    node.id, self.network.nodes_get(route.nexthop_id).id)
+                list_rt_pairs.append(route_pair)
+        return list_rt_pairs
+
     def _get_obs(self) -> np.ndarray:
         # self.network.tsch_print()
         ntwk_tsch_schedule = self.network.tsch_network_schedules()
@@ -165,12 +174,7 @@ class RLTSCHSchedulerEnv(gym.Env):
         obs = obs.flatten()
         # print(obs)
         # Append the routing table
-        list_rt_pairs = []
-        for node, routes in self.network.routes_get().items():
-            for route in routes.values():
-                route_pair = (
-                    node.id, self.network.nodes_get(route.nexthop_id).id)
-                list_rt_pairs.append(route_pair)
+        list_rt_pairs = self._list_of_rt_links()
         # print(f"list of rt pairs: {list_rt_pairs}")
         prime_mult = self._calculate_prime(list_rt_pairs)
         rt_norm = self._normalize(prime_mult)
@@ -226,6 +230,17 @@ class RLTSCHSchedulerEnv(gym.Env):
                 #  We send the current schedule to all nodes
                 # print("sending current schedule")
                 pass
+        # Check if the action is valid, an action is valid if
+        # the TSCH schedule covers all the links in the routing table
+        list_rt_links = self._list_of_rt_links()
+        for rt in list_rt_links:
+            # print(f"rt: {rt}")
+            src = self.network.nodes_get(rt[0])
+            dst = self.network.nodes_get(rt[1])
+            # print(f"src: {src.id}, dst: {dst.id}")
+            if not src.tsch_link_exists(dst.id):
+                # print(f"link does not exist: {rt}")
+                return None, -4, True, {}
         # All good, we can now run the simulation
         self.controller.send_tsch_schedules()
         # We now wait until we reach the processing_window
