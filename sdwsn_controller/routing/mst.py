@@ -41,8 +41,6 @@ class MinimumSpanningTree(Router):
         # We want to compute the SP from all nodes to the controller
         path = {}
         T = nx.minimum_spanning_tree(G)
-        print(T)
-        print(f"MinimumSpanningTree: {T.edges(data=True)}")
         for node in list(T.nodes):
             if node != 1 and node != 0:
                 node = self.network.nodes_get(node)

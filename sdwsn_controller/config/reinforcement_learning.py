@@ -18,7 +18,7 @@
 # Default values
 DEFAULT_REWARD_PROCESSOR = "EmulatedRewardProcessing"
 DEFAULT_MAX_EPISODE_STEPS = 100
-DEFAULT_ENV = "SlotFrameEnv"
+DEFAULT_ENV = "slotframeEnv"
 
 # Keys in the JSON configuration file
 REWARD_PROCESSOR = "reward_processor"

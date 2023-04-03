@@ -86,8 +86,8 @@ class RLTSCHSchedulerEnv(gym.Env):
             action_type += 1
         # Add another action to do nothing
         self.actions_dict[count] = Link(2, (0, 0), 0, 0)
-        for key, value in self.actions_dict.items():
-            print(f'{key}, -> {value.action}, {value.link}, {value.ch}, {value.ts}')
+        # for key, value in self.actions_dict.items():
+        #     print(f'{key}, -> {value.action}, {value.link}, {value.ch}, {value.ts}')
         # These are the total of combinations of links, ch, ts
         n_actions = len(self.actions_dict)
         self.action_space = spaces.Discrete(n_actions)
@@ -129,8 +129,8 @@ class RLTSCHSchedulerEnv(gym.Env):
             # Increment the prime number for the next pair
             current_prime += 1
         # Print the prime assignments for each pair
-        for pair in self.pairs:
-            print(pair, self.prime_assignments[pair])
+        # for pair in self.pairs:
+        #     print(pair, self.prime_assignments[pair])
         self.min = min(self.prime_assignments.values())
         self.max = max(self.prime_assignments.values())**3
 
@@ -143,13 +143,13 @@ class RLTSCHSchedulerEnv(gym.Env):
             prime_number = self.prime_assignments[pair]
             # print(f"prime number: {prime_number} to pair: {pair}")
             prime_numbers.append(prime_number)
-        print(prime_numbers)
+        # print(prime_numbers)
         result = reduce(lambda x, y: x*y, prime_numbers)
         # print(f"prime numbers multiplication: {result}")  # Output: 120
         return result
 
     def _get_obs(self) -> np.ndarray:
-        self.network.tsch_print()
+        # self.network.tsch_print()
         ntwk_tsch_schedule = self.network.tsch_network_schedules()
         non_empty_cells = [(i, j)
                            for (i, j), cell in np.ndenumerate(ntwk_tsch_schedule) if cell]
@@ -159,11 +159,11 @@ class RLTSCHSchedulerEnv(gym.Env):
         for idx in non_empty_cells:
             cell = ntwk_tsch_schedule[idx]
             if len(cell) > 0:
-                print(cell)
+                # print(cell)
                 prime_mult = self._calculate_prime(cell)
                 obs[idx] = self._normalize(prime_mult)
         obs = obs.flatten()
-        print(obs)
+        # print(obs)
         # Append the routing table
         list_rt_pairs = []
         for node, routes in self.network.routes_get().items():
@@ -195,9 +195,9 @@ class RLTSCHSchedulerEnv(gym.Env):
         ts = self.actions_dict[action].ts
         src = self.network.nodes_get(link[0])
         dst = self.network.nodes_get(link[1])
-        print(
-            f"action #: {action}, type: {action_type}, link: {link}, \
-            ch: {ch}, ts: {ts}")
+        # print(
+        #     f"action #: {action}, type: {action_type}, link: {link}, \
+        #     ch: {ch}, ts: {ts}")
         # Check if the link exist in the routing table, otherwise we penalize
         # otherwise we penalize the action
         match action_type:
@@ -224,13 +224,13 @@ class RLTSCHSchedulerEnv(gym.Env):
                     return None, -4, True, {}
             case 2:
                 #  We send the current schedule to all nodes
-                print("sending current schedule")
+                # print("sending current schedule")
                 pass
         # All good, we can now run the simulation
         self.controller.send_tsch_schedules()
         # We now wait until we reach the processing_window
         while (not self.controller.wait()):
-            print("resending schedules")
+            # print("resending schedules")
             self.controller.send_tsch_schedules()
         # The observations is an array of the current TSCH schedule,
         # user requirements, and power, delay and pdr normalized.
@@ -242,14 +242,14 @@ class RLTSCHSchedulerEnv(gym.Env):
         obs = np.append(obs, metrics['pdr_mean'])
         info = metrics
         reward = metrics['reward']
-        print(f"obs: {obs}, reward: {reward}")
+        # print(f"obs: {obs}, reward: {reward}")
         return obs, reward, False, info
 
     def reset(self):
-        print("resetting environment")
+        # print("resetting environment")
         # Select the routing protocol to run
         select_routing_protocol = random.choice(list(ROUTING_PROTOCOLS))
-        print(f"selected routing protocol: {select_routing_protocol}")
+        # print(f"selected routing protocol: {select_routing_protocol}")
         # Set the routing protocol
         routing_protocol_class = ROUTING_PROTOCOLS[select_routing_protocol]
         # Reset the state of the environment to an initial state
@@ -263,9 +263,8 @@ class RLTSCHSchedulerEnv(gym.Env):
         # Run the ShortestPath algorithm with the current links
         self.paths = self.controller.compute_routes(G)
         # Set the initial SF size, this has to be greater that the # sensors
-        slotframe_size = 17
         # We now set the TSCH schedules for the current routing
-        self.controller.compute_tsch_schedule(self.paths, slotframe_size)
+        self.controller.compute_tsch_schedule(self.paths, self.max_sf)
         # We now set and save the user requirements
         balanced = (0.4, 0.3, 0.3)
         energy = (0.8, 0.1, 0.1)

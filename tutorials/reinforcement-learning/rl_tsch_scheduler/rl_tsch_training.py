@@ -32,7 +32,7 @@ from rich.logging import RichHandler
 
 import logging.config
 
-from stable_baselines3 import PPO
+from stable_baselines3 import DQN
 from stable_baselines3.common.monitor import Monitor
 
 
@@ -43,7 +43,7 @@ def train(env, log_dir, callback):
     """
     Just use the PPO algorithm.
     """
-    model = PPO("MlpPolicy", env,
+    model = DQN("MlpPolicy", env,learning_starts=50,target_update_interval=100,
                 tensorboard_log=log_dir, verbose=1)
 
     model.learn(total_timesteps=int(10e3),
@@ -121,15 +121,6 @@ def main():
     stream_handler.setLevel(logging.INFO)
     stream_handler.setFormatter(formatter)
 
-    logFilePath = "my.log"
-    formatter = logging.Formatter(
-        '%(asctime)s | %(name)s |  %(levelname)s: %(message)s')
-    file_handler = logging.handlers.TimedRotatingFileHandler(
-        filename=logFilePath, when='midnight', backupCount=30)
-    file_handler.setFormatter(formatter)
-    file_handler.setLevel(logging.DEBUG)
-
-    logger.addHandler(file_handler)
     logger.addHandler(stream_handler)
     # ----------------- RL environment, setup --------------------
     # Create output folder
@@ -151,7 +142,7 @@ def main():
     train_env = Monitor(train_env, monitor_log_dir)
     # Train the agent
     best_model = SaveOnBestTrainingRewardCallback(
-        check_freq=1000, log_dir=monitor_log_dir)
+        check_freq=100, log_dir=monitor_log_dir)
     model_path = train(train_env, log_dir, callback=best_model)
     # ----------------- Test environment ----------------------------
     test_env = controller.reinforcement_learning.env

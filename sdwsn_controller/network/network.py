@@ -266,7 +266,7 @@ class Network:
             row += [str(x) for x in value_list]
             table.add_row(*row)
 
-        logger.info(f"TSCH schedules table grid\n{common.log_table(table)}")
+        logger.debug(f"TSCH schedules table grid\n{common.log_table(table)}")
 
     def tsch_clear(self):
         for node in self.nodes.values():
