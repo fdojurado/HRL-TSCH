@@ -46,14 +46,14 @@ class RandomScheduler(TSCHScheduler):
         # use in the schedule
         while ((not tx_node.tsch_timeslot_free(ts=ts)) or
                (not rx_node.tsch_timeslot_free(ts=ts))):
-            logger.info(
-                f"slot at ({ch},{ts}) already in use")
+            # logger.info(
+            #     f"slot at ({ch},{ts}) already in use")
             ts = random.randint(0, current_sf_size-1)
             ch = random.randint(0,
                                 self.network.tsch_max_ch-1)
         # We have found an empty timeslot
-        logger.info(
-            f'empty slot ({ch},{ts}) found for {tx_node.id}-{rx_node.id}')
+        # logger.info(
+        #     f'empty slot ({ch},{ts}) found for {tx_node.id}-{rx_node.id}')
         # Schedule Tx
         tx_node.tsch_add_link(
             cell_type.UC_TX, ch=ch, ts=ts, dst=rx_node.id)
@@ -61,15 +61,15 @@ class RandomScheduler(TSCHScheduler):
         rx_node.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
 
     def run(self, path, current_sf_size):
-        logger.info(f'running random scheduler for path {path} and \
-                     sf size {current_sf_size}')
+        # logger.info(f'running random scheduler for path {path} and \
+        #              sf size {current_sf_size}')
         max_redundant_links = 2
         links_added = []
         self.network.tsch_clear()
         self.network.tsch_slotframe_size = current_sf_size
         for _, p in path.items():
             if (len(p) >= 2):
-                logger.info(f"add uc for {p}")
+                # logger.info(f"add uc for {p}")
                 for i in range(len(p)-1):
                     if ((p[i], p[i+1]) not in links_added):
                         links_added.append((p[i], p[i+1]))
@@ -79,16 +79,16 @@ class RandomScheduler(TSCHScheduler):
                         tx_node = self.network.nodes_add(p[i])
                         # Rx node
                         rx_node = self.network.nodes_add(p[i+1])
-                        logger.info(f'link {tx_node.id}-{rx_node.id}')
+                        # logger.info(f'link {tx_node.id}-{rx_node.id}')
                         self.add_random_link(
                             tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
                         # Add redundant links
                         rand_number = random.uniform(0, 1)
                         while (rand_number < 0.5 and
                                redundant_link < max_redundant_links):
-                            print("adding a redundant link")
+                            # print("adding a redundant link")
                             redundant_link += 1
                             self.add_random_link(
                                 tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
                             rand_number = random.uniform(0, 1)
-        self.network.tsch_print()
+        # self.network.tsch_print()
