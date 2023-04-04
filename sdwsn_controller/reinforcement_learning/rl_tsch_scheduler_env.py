@@ -84,8 +84,7 @@ class RLTSCHSchedulerEnv(gym.Env):
                             action_type, pair, ch, ts)
                         count += 1
             action_type += 1
-        # Add another action to do nothing
-        self.actions_dict[count] = Link(2, (0, 0), 0, 0)
+        # Print all possible actions
         # for key, value in self.actions_dict.items():
         #     print(f'{key}, -> {value.action}, {value.link}, {value.ch}, {value.ts}')
         # These are the total of combinations of links, ch, ts
@@ -204,42 +203,59 @@ class RLTSCHSchedulerEnv(gym.Env):
         #     ch: {ch}, ts: {ts}")
         # Check if the link exist in the routing table, otherwise we penalize
         # otherwise we penalize the action
-        match action_type:
-            case 0:
-                # We first add the Tx link at the given timeslot
-                add_tx = src.tsch_add_link(
-                    cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
-                # We penalize the action if the Tx slot cannot be added
-                if add_tx is None:
-                    return None, -4, True, {}
-                # Add Rx slot
-                add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
-                # We penalize the action if the Rx slot cannot be added
-                if add_rx is None:
-                    return None, -4, True, {}
-            case 1:
-                # We first remove the Tx link at the given timeslot
-                remove_tx = src.tsch_remove_link(ch=ch, ts=ts)
-                if remove_tx is None:
-                    return None, -4, True, {}
-                # Remove Rx slot
-                remove_rx = dst.tsch_remove_link(ch=ch, ts=ts)
-                if remove_rx is None:
-                    return None, -4, True, {}
-            case 2:
-                #  We send the current schedule to all nodes
-                # print("sending current schedule")
-                pass
+        list_rt_links = self._list_of_rt_links()
+        try:
+            match action_type:
+                case 0:
+                    # If the link is not in the routing table, we penalize the
+                    # action
+                    if link not in list_rt_links:
+                        # print(f"the link {link} does not exist\
+                        #     in the routing table")
+                        return None, -4, True, {}
+                    # We first add the Tx link at the given timeslot
+                    add_tx = src.tsch_add_link(
+                        cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
+                    # We penalize the action if the Tx slot cannot be added
+                    if add_tx is None:
+                        return None, -4, True, {}
+                    # Add Rx slot
+                    add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
+                    # We penalize the action if the Rx slot cannot be added
+                    if add_rx is None:
+                        return None, -4, True, {}
+                case 1:
+                    # If the link is not in the TSCH scheduler, we penalize the
+                    # action
+                    coordinates = src.tsch_link_at(ch=ch, ts=ts)
+                    if (not src.tsch_link_exists(dst.id)) or (coordinates is None):
+                        msg = f"cannot remove link {link} at ({ch},{ts}) as \
+                                it does not exist in {src.id}"
+                        raise Exception(msg)
+                    # We first remove the Tx link at the given timeslot
+                    src.tsch_remove_link(ch=ch, ts=ts)
+                    # if remove_tx is None:
+                    #     return None, -4, True, {}
+                    # Remove Rx slot
+                    dst.tsch_remove_link(ch=ch, ts=ts)
+                    # if remove_rx is None:
+                    #     return None, -4, True, {}
+                # case 2:
+                #     #  We send the current schedule to all nodes
+                #     # print("sending current schedule")
+                #     pass
+        except Exception:
+            # print(f"Exception: {e}")
+            pass
         # Check if the action is valid, an action is valid if
         # the TSCH schedule covers all the links in the routing table
-        list_rt_links = self._list_of_rt_links()
         for rt in list_rt_links:
             # print(f"rt: {rt}")
             src = self.network.nodes_get(rt[0])
             dst = self.network.nodes_get(rt[1])
             # print(f"src: {src.id}, dst: {dst.id}")
             if not src.tsch_link_exists(dst.id):
-                # print(f"link does not exist: {rt}")
+                # print(f"The route {rt} does not exist in the TSCH schedule")
                 return None, -4, True, {}
         # All good, we can now run the simulation
         self.controller.send_tsch_schedules()

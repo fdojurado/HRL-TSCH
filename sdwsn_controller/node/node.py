@@ -159,6 +159,9 @@ class Node():
     def tsch_last_ch(self):
         return self.tsch_schedules.last_ch
 
+    def tsch_link_at(self, ch, ts):
+        return self.tsch_schedules.get_schedule(ch=ch, ts=ts)
+
     def tsch_link_exists(self, dst_id):
         return self.tsch_schedules.get_destination(dst_id=dst_id)
 

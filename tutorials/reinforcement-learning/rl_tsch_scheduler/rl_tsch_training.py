@@ -43,10 +43,16 @@ def train(env, log_dir, callback):
     """
     Just use the PPO algorithm.
     """
-    model = DQN("MlpPolicy", env,learning_starts=50,target_update_interval=100,
-                tensorboard_log=log_dir, verbose=1)
+    model = DQN("MlpPolicy",
+                env,
+                learning_starts=32,
+                target_update_interval=64,
+                buffer_size=2000,
+                batch_size=16,
+                tensorboard_log=log_dir,
+                verbose=1)
 
-    model.learn(total_timesteps=int(10e3),
+    model.learn(total_timesteps=int(20e3),
                 tb_log_name='training', callback=callback)
     # Let's save the model
     path = "".join([log_dir, "ppo_sdwsn"])
