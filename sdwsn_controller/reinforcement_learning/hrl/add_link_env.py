@@ -52,11 +52,13 @@ class AddLinkEnv(gym.Env):
             network: object,
             max_ch: int,
             max_sf: int,
+            link_src: int,
+            link_dst: int,
             **kwargs
     ) -> None:
         super(AddLinkEnv, self).__init__()
         # Set the link to assign the best action
-        self.link = tuple((2, 1))
+        self.link = tuple((link_src, link_dst))
         # Variable to control the environment initialization
         self.env_running = False
         # We need to define explicitly the number of sensor nodes
@@ -94,7 +96,7 @@ class AddLinkEnv(gym.Env):
         src = self.network.nodes_get(self.link[0])
         dst = self.network.nodes_get(self.link[1])
         # print(
-        #     f"action #: {action} ch: {ch}, ts: {ts}")
+        #     f"action #: {action} link: {self.link} ch: {ch}, ts: {ts}")
         # Check if the link exist in the routing table, otherwise we penalize
         # otherwise we penalize the action
         list_rt_links = common.list_of_rt_links(network=self.network)

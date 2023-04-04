@@ -28,7 +28,9 @@
     "reinforcement_learning": {
         "reward_processor": "EmulatedRewardProcessing",
         "max_episode_steps": 50,
-        "env": "AddLinkEnv"
+        "env": "AddLinkEnv",
+        "link_src": 2,
+        "link_dst": 1
     },
     "performance_metrics": {
         "energy": {
