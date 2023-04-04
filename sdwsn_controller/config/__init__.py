@@ -23,11 +23,13 @@ from sdwsn_controller.config.performance_metrics import \
     PERFORMANCEMETRICSConfig
 from sdwsn_controller.config.reinforcement_learning import REINFORCEMENTLEARNINGConfig
 from sdwsn_controller.reinforcement_learning.env import SlotFrameEnv
+from sdwsn_controller.reinforcement_learning.hrl.add_link_env import AddLinkEnv
 from sdwsn_controller.reinforcement_learning.rl_tsch_scheduler_env import RLTSCHSchedulerEnv
 
 
 from sdwsn_controller.tsch.contention_free_scheduler import ContentionFreeScheduler
 from sdwsn_controller.tsch.hard_coded_schedule import HardCodedScheduler
+from sdwsn_controller.tsch.random_scheduler import RandomScheduler
 
 from sdwsn_controller.routing.shortest_path import ShortestPath
 
@@ -56,7 +58,8 @@ SINK_COMMUNICATION = {
 
 TSCH_SCHEDULERS = {
     'Contention Free Scheduler': ContentionFreeScheduler,
-    'Hard Coded Scheduler': HardCodedScheduler
+    'Hard Coded Scheduler': HardCodedScheduler,
+    'Random Scheduler': RandomScheduler
 }
 
 ROUTING_ALGO = {
@@ -65,7 +68,8 @@ ROUTING_ALGO = {
 
 ENV = {
     "slotframeEnv": SlotFrameEnv,
-    "RLTSCHSchedulerEnv": RLTSCHSchedulerEnv
+    "RLTSCHSchedulerEnv": RLTSCHSchedulerEnv,
+    "AddLinkEnv": AddLinkEnv
 }
 
 from sdwsn_controller.controller.container_controller import ContainerController

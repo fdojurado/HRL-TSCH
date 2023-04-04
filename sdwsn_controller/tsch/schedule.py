@@ -49,7 +49,7 @@ class TSCHScheduleTable():
         return len(self.tsch_schedules)
 
     def get_schedule(self, ch, ts):
-        self.tsch_schedules.get((ch, ts))
+        return self.tsch_schedules.get((ch, ts))
 
     def get_destination(self, dst_id) -> bool:
         for schedule in self.tsch_schedules.values():
@@ -72,7 +72,7 @@ class TSCHScheduleTable():
             f'Node {self.node.id}: add TSCH schedule of type {schedule_type} at ch {ch}, ts {ts} and dst {dst}')
         tsch_schedule = TSCHSchedule(
             schedule_type=schedule_type, dst_id=dst, ch=ch, ts=ts)
-        self.tsch_schedules.update({(ch, ts): tsch_schedule})
+        self.tsch_schedules[(ch, ts)] = tsch_schedule
         if ts > self.last_ts:
             self.last_ts = ts
         if ch > self.last_ch:

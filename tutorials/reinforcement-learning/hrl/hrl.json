@@ -1,0 +1,61 @@
+{
+    "name": "native controller approx model",
+    "controller_type": "native controller",
+    "network": {
+        "name": "Cooja",
+        "processing_window": 30
+    },
+    "sink_comm": {
+        "name": "socket",
+        "host_dev": "127.0.0.1",
+        "port_baud": 60001
+    },
+    "tsch": {
+        "scheduler": "Random Scheduler",
+        "max_channel": 2,
+        "max_slotframe": 8,
+        "slot_duration": 10
+    },
+    "routing": {
+        "algo": "ShortestPath"
+    },
+    "contiki": {
+        "script_folder": "examples/elise",
+        "source": "/Users/fernando/contiki-ng",
+        "simulation_script": "cooja-elise-min.csc",
+        "port": 60001
+    },
+    "reinforcement_learning": {
+        "reward_processor": "EmulatedRewardProcessing",
+        "max_episode_steps": 50,
+        "env": "AddLinkEnv"
+    },
+    "performance_metrics": {
+        "energy": {
+            "weights": [
+                1.56292719e-08,
+                -2.99240537e-06,
+                2.12532630e-04,
+                -6.88468887e-03,
+                2.08470100e-01
+            ],
+            "norm_offset": 0.86
+        },
+        "delay": {
+            "weights": [
+                2.99098391e-08,
+                -6.28217483e-07,
+                6.09770278e-04,
+                4.66875245e-04
+            ],
+            "norm_offset": 0.94
+        },
+        "pdr": {
+            "weights": [
+                9.86763397e-18,
+                1.00000000e+00
+            ],
+            "norm_offset": 0.0
+        }
+    }
+}
