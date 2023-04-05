@@ -136,8 +136,15 @@ class AddLinkEnv(gym.Env):
         obs = np.append(obs, metrics['pdr_mean'])
         info = metrics
         reward = metrics['reward']
+        done = False
+        # The environment is done when there are not more timeslots available
+        if (not self.network.tsch_timeslot_available_nodes(src) or
+                not self.network.tsch_timeslot_available_nodes(dst)):
+            print("no more TSCH slots available")
+            done = True
+            self.network.tsch_print()
         # print(f"obs: {obs}, reward: {reward} info: {info}")
-        return obs, reward, False, info
+        return obs, reward, done, info
 
     def reset(self):
         # print("resetting environment")

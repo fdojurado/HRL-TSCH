@@ -216,6 +216,9 @@ class Network:
                 return False
         return True
 
+    def tsch_timeslot_available_nodes(self, node: Node) -> bool:
+        return node.tsch_timeslots_available(sf=self.tsch_max_sf)
+
     def tsch_last_ts(self) -> int:
         last_ts = 0
         for node in self.nodes.values():

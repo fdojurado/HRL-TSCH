@@ -168,6 +168,9 @@ class Node():
     def tsch_timeslot_free(self, ts) -> bool:
         return self.tsch_schedules.timeslot_free(ts)
 
+    def tsch_timeslots_available(self, sf: int) -> bool:
+        return self.tsch_schedules.timeslots_available(sf_size=sf)
+
     def tsch_clear(self):
         self.tsch_schedules.clear()
 

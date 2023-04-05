@@ -57,6 +57,12 @@ class TSCHScheduleTable():
                 return True
         return False
 
+    def timeslots_available(self, sf_size: int) -> bool:
+        timeslot_free = [True] * sf_size
+        for schedule in self.tsch_schedules.values():
+            timeslot_free[schedule.ts] = False
+        return any(timeslot_free)
+
     def timeslot_free(self, ts) -> bool:
         for schedule in self.tsch_schedules.values():
             if schedule.ts == ts:
