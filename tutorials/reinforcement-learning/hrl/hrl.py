@@ -37,25 +37,31 @@ from stable_baselines3.common.monitor import Monitor
 
 
 CONFIG_FILE = "hrl.json"
+TRAINED_MODEL = None
+# TRAINED_MODEL = "./trained_model_2_1"
 
 
-def train(env, log_dir, callback):
+def train(env, log_dir, callback, model_path=None):
     """
     Just use the PPO algorithm.
     """
-    model = DQN("MlpPolicy",
-                env,
-                learning_starts=32,
-                target_update_interval=64,
-                buffer_size=2000,
-                batch_size=16,
-                tensorboard_log=log_dir,
-                verbose=1)
+    if model_path:
+        model = DQN.load(model_path)
+    else:
+        model = DQN("MlpPolicy",
+                    env,
+                    learning_rate=0.01,
+                    learning_starts=30,
+                    target_update_interval=4,
+                    buffer_size=2000,
+                    batch_size=15,
+                    tensorboard_log=log_dir,
+                    verbose=1)
 
-    model.learn(total_timesteps=int(20e3),
+    model.learn(total_timesteps=int(10e3),
                 tb_log_name='training', callback=callback)
     # Let's save the model
-    path = "".join([log_dir, "ppo_sdwsn"])
+    path = "".join([log_dir, "dqn_link_2_1_sdwsn"])
     model.save(path)
 
     del model  # remove to demonstrate saving and loading
@@ -81,15 +87,11 @@ def main():
 
     logger.addHandler(stream_handler)
     # ----------------- RL environment, setup --------------------
-    # Create output folder
-    output_folder = './output/'
-    os.makedirs(output_folder, exist_ok=True)
-
     # Monitor the environment
     log_dir = './tensorlog/'
     os.makedirs(log_dir, exist_ok=True)
     # Monitor the environment
-    monitor_log_dir = './trained_model/'
+    monitor_log_dir = './trained_model_2_1/'
     os.makedirs(monitor_log_dir, exist_ok=True)
     # -------------------- setup controller ---------------------
     config = SDWSNControllerConfig.from_json_file(CONFIG_FILE)
@@ -101,7 +103,7 @@ def main():
     # Train the agent
     best_model = SaveOnBestTrainingRewardCallback(
         check_freq=100, log_dir=monitor_log_dir)
-    train(train_env, log_dir, callback=best_model)
+    train(train_env, log_dir, callback=best_model, model_path=TRAINED_MODEL)
     controller.stop()
     # Delete folders
     # try:
