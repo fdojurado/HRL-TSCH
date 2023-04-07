@@ -74,10 +74,14 @@ class AddLinkEnv(gym.Env):
         # self.max_ts = max_ts
         self.max_ch = max_ch
         self.max_sf = max_sf
+        # Assign prime number to sensor nodes
+        self.nodes_prime_assignments, self.nodes_min, self.nodes_max = \
+            common.nodes_prime_assignments(self.number_sensors)
+        # print(
+        #     f'Nodes prime assignments: {self.nodes_prime_assignments} \
+        #         min: {self.nodes_min} max: {self.nodes_max}')
         # Define action and observation space
         self.actions_dict = {}
-        self.pairs, self.prime_assignments, self.min, self.max = \
-            common.initialize_prime_assignments(self.number_sensors)
         count = 0
         # Add and remove actions
         for action in range(2):
@@ -86,21 +90,24 @@ class AddLinkEnv(gym.Env):
                     self.actions_dict[count] = Slot(action, ch, ts)
                     count += 1
         # Do nothing action
-        self.actions_dict[count] = Slot(2, 0, 0)
+        # self.actions_dict[count] = Slot(2, 0, 0)
         # Print all possible actions
         # for key, value in self.actions_dict.items():
         #     print(f'{key}, -> {value.action}, {value.ch}, {value.ts}')
         # These are the total of combinations of links, ch, ts
         n_actions = len(self.actions_dict)
         self.action_space = spaces.Discrete(n_actions)
-        # # of TSCH slots + routing + power + energy + latency +
-        # user requirements
-        self.n_observations = self.max_ch * self.max_sf + \
-            7
+        # of TSCH slots + routing + power + energy + latency
+        # user requirements (3)
+        self.n_observations = self.max_ch * self.max_sf *\
+            self.number_sensors + (self.number_sensors+1) * \
+            (self.number_sensors+1) + 6
         self.observation_space = spaces.Box(low=0, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
     def step(self, action: int):
+        reward = 0
+        done = False
         # Execute one time step within the environment
         # action is the index of combination of ch, ts
         # self.network.tsch_print()
@@ -112,80 +119,84 @@ class AddLinkEnv(gym.Env):
         # print(
         #     f"action #: {action} (type:{action_type}) link: {self.link} ch: {ch}, ts: {ts}")
         # Check if the link exist in the routing table, otherwise we penalize
-        # otherwise we penalize the action
-        list_rt_links = common.list_of_rt_links(network=self.network)
-        # If the link is not in the routing table, we penalize the
-        # action
-        if self.link not in list_rt_links:
-            # print(f"the link {self.link} does not exist\
-            #     in the routing table")
-            return None, -4, True, {}
+        if not self.network.routes_link_exist(src=src, dst=dst):
+            return None, -1, True, {}
         # Match action with the action space
-        match action_type:
-            case 0:
-                # We first add the Tx link at the given timeslot
-                add_tx = src.tsch_add_link(
-                    cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
-                # We penalize the action if the Tx slot cannot be added
-                if add_tx is None:
-                    return None, -2, True, {}
-                # Add Rx slot
-                add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
-                # We penalize the action if the Rx slot cannot be added
-                if add_rx is None:
-                    return None, -2, True, {}
-            case 1:
-                # If the link is not in the TSCH scheduler, we terminate
-                # the episode
-                coordinates = src.tsch_link_at(ch=ch, ts=ts)
-                if (coordinates is None or coordinates.dst_id != dst.id):
-                    # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
-                    #         it does not exist in {src.id}")
-                    return None, -2, True, {}
-                # Remove Tx slot
-                src.tsch_remove_link(ch=ch, ts=ts)
-                # Remove Rx slot
-                dst.tsch_remove_link(ch=ch, ts=ts)
-                # Check if the action is valid, an action is valid if
-                # it has at least one slot to dst in the TSCH schedule
-                if not src.tsch_link_exists(dst.id):
-                    # print(f"The route {rt} does not exist in the \
-                    # TSCH schedule")
-                    return None, -2, True, {}
-            case 2:
-                # Do nothing
-                pass
+        try:
+            match action_type:
+                case 0:
+                    # We first add the Tx link at the given timeslot
+                    add_tx = src.tsch_add_link(
+                        cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
+                    # We penalize the action if the Tx slot cannot be added
+                    if add_tx is None:
+                        reward -= 1
+                        done = True
+                        raise Exception("cannot add link")
+                    reward += 2
+                    # Add Rx slot
+                    add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
+                    # We penalize the action if the Rx slot cannot be added
+                    if add_rx is None:
+                        reward -= 1
+                        done = True
+                        raise Exception("cannot add link")
+                    reward += 2
+                case 1:
+                    # If the link is not in the TSCH scheduler, we terminate
+                    # the episode
+                    coordinates = src.tsch_link_at(ch=ch, ts=ts)
+                    if (coordinates is None or coordinates.dst_id != dst.id):
+                        # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
+                        #         it does not exist in {src.id}")
+                        reward -= 1
+                        done = True
+                        raise Exception("cannot remove link")
+                    reward += 2
+                    # Remove Tx slot
+                    src.tsch_remove_link(ch=ch, ts=ts)
+                    # Remove Rx slot
+                    dst.tsch_remove_link(ch=ch, ts=ts)
+                    # Check if the action is valid, an action is valid if
+                    # it has at least one slot to dst in the TSCH schedule
+                    if not src.tsch_link_exists(dst.id):
+                        # print(f"The route {rt} does not exist in the \
+                        # TSCH schedule")
+                        reward -= 1
+                        done = True
+                        raise Exception("cannot remove link")
+                    reward += 2
+                # case 2:
+                #     # Do nothing
+                #     pass
+        except Exception as e:
+            pass
         # All good, we can now run the simulation
-        self.controller.send_tsch_schedules()
-        # We now wait until we reach the processing_window
-        while (not self.controller.wait()):
-            # print("resending schedules")
-            self.controller.send_tsch_schedules()
         # The observations is an array of the current TSCH schedule,
         # user requirements, and power, delay and pdr normalized.
-        obs = common.get_obs(network=self.network,
-                             max_ch=self.max_ch, max_sf=self.max_sf,
-                             min_value=self.min, max_value=self.max,
-                             prime_assignments=self.prime_assignments)
-        metrics = common.get_reward(controller=self.controller)
-        # Append to the observations the user req, power, delay and
-        # pdr normalized
+        obs = common.get_obs_all_nodes(network=self.network,
+                                       max_ch=self.max_ch, max_sf=self.max_sf,
+                                       min_value=self.nodes_min, max_value=self.nodes_max,
+                                       nodes_prime_assignments=self.nodes_prime_assignments)
         user_requirements = self.controller.user_requirements
-        obs = np.append(obs, user_requirements)
-        obs = np.append(obs, metrics['power_normalized'])
-        obs = np.append(obs, metrics['delay_normalized'])
-        obs = np.append(obs, metrics['pdr_mean'])
-        info = metrics
-        reward = metrics['reward']
-        done = False
-        # The environment is done when there are not more timeslots available
-        if (not self.network.tsch_timeslot_available_nodes(src) or
-                not self.network.tsch_timeslot_available_nodes(dst)):
-            print("no more TSCH slots available")
-            # reward += 4
-            done = True
-            self.network.tsch_print()
-        # print(f"obs: {obs}, reward: {reward} info: {info}")
+        if not done:
+            self.controller.send_tsch_schedules()
+            # We now wait until we reach the processing_window
+            while (not self.controller.wait()):
+                # print("resending schedules")
+                self.controller.send_tsch_schedules()
+            metrics = common.get_reward(controller=self.controller)
+            obs = np.append(obs, user_requirements)
+            obs = np.append(obs, metrics['power_normalized'])
+            obs = np.append(obs, metrics['delay_normalized'])
+            obs = np.append(obs, metrics['pdr_mean'])
+            reward += metrics['reward']
+        else:
+            obs = np.append(obs, user_requirements)
+            obs = np.append(obs, -1)
+            obs = np.append(obs, -1)
+            obs = np.append(obs, -1)
+        info = {}
         return obs, reward, done, info
 
     def reset(self):
@@ -222,17 +233,14 @@ class AddLinkEnv(gym.Env):
         self.controller.send_tsch_schedules()
         # Wait for the network to settle
         self.controller.wait()
-        obs = common.get_obs(network=self.network,
-                             max_ch=self.max_ch, max_sf=self.max_sf,
-                             min_value=self.min, max_value=self.max,
-                             prime_assignments=self.prime_assignments)
-        metrics = common.get_reward(controller=self.controller)
-        user_requirements = self.controller.user_requirements
-        # Append to the observations the power, delay and pdr normalized
-        obs = np.append(obs, user_requirements)
-        obs = np.append(obs, metrics['power_normalized'])
-        obs = np.append(obs, metrics['delay_normalized'])
-        obs = np.append(obs, metrics['pdr_mean'])
+        obs = common.get_obs_all_nodes(network=self.network,
+                                       max_ch=self.max_ch, max_sf=self.max_sf,
+                                       min_value=self.nodes_min, max_value=self.nodes_max,
+                                       nodes_prime_assignments=self.nodes_prime_assignments)
+        obs = np.append(obs, self.controller.user_requirements)
+        obs = np.append(obs, -1)
+        obs = np.append(obs, -1)
+        obs = np.append(obs, -1)
         return obs
 
     def render(self, mode='console'):

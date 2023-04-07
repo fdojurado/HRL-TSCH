@@ -16,6 +16,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import os
 import sys
+import pandas as pd
 
 
 from sdwsn_controller.config import SDWSNControllerConfig, CONTROLLERS
@@ -32,13 +33,13 @@ from rich.logging import RichHandler
 
 import logging.config
 
-from stable_baselines3 import DQN
+from stable_baselines3 import DQN, PPO, A2C
 from stable_baselines3.common.monitor import Monitor
 
 
 CONFIG_FILE = "hrl.json"
-TRAINED_MODEL = None
-# TRAINED_MODEL = "./trained_model_2_1"
+# TRAINED_MODEL = None
+TRAINED_MODEL = "./trained_model_2_1_two/best_model.zip"
 
 
 def train(env, log_dir, callback, model_path=None):
@@ -46,19 +47,26 @@ def train(env, log_dir, callback, model_path=None):
     Just use the PPO algorithm.
     """
     if model_path:
-        model = DQN.load(model_path)
+        model = PPO.load(model_path, env=env)
     else:
         model = DQN("MlpPolicy",
                     env,
-                    learning_rate=0.01,
-                    learning_starts=30,
-                    target_update_interval=4,
-                    buffer_size=2000,
-                    batch_size=15,
+                    learning_rate=0.001,
+                    learning_starts=500,
+                    target_update_interval=25,
+                    buffer_size=30000,
+                    batch_size=32,
+                    exploration_fraction=0.2,
+                    tensorboard_log=log_dir,
+                    verbose=1)
+        model = PPO("MlpPolicy",
+                    env,
+                    learning_rate=0.005,
+                    n_steps=64,
                     tensorboard_log=log_dir,
                     verbose=1)
 
-    model.learn(total_timesteps=int(10e3),
+    model.learn(total_timesteps=int(5e3),
                 tb_log_name='training', callback=callback)
     # Let's save the model
     path = "".join([log_dir, "dqn_link_2_1_sdwsn"])
@@ -67,6 +75,31 @@ def train(env, log_dir, callback, model_path=None):
     del model  # remove to demonstrate saving and loading
 
     return path
+
+
+def evaluation(env, model_path, controller):
+    model = PPO.load(model_path, env=env)
+
+    # Test the trained agent
+    for i in range(10):
+        # Pandas df to store results at each iteration
+        obs = env.reset()
+        print(f'Observation: {obs}')
+        done = False
+        acc_reward = 0
+        # Get last observations non normalized
+        while (not done):
+            controller.network.tsch_print()
+            action, _ = model.predict(obs, deterministic=True)
+            print("Action:", action)
+            obs, reward, done, info = env.step(int(action))
+            print(f"obs: {obs}, reward: {reward} info: {info} done: {done}")
+            # Get last observations non normalized
+            acc_reward += reward
+            # Add row to DataFrame
+        print("Total reward:", acc_reward)
+        # df.to_csv(output_folder+simulation_name+str(i)+'.csv')
+        # run_analysis(simulation_name + str(i), output_folder)
 
 
 def main():
@@ -91,7 +124,7 @@ def main():
     log_dir = './tensorlog/'
     os.makedirs(log_dir, exist_ok=True)
     # Monitor the environment
-    monitor_log_dir = './trained_model_2_1/'
+    monitor_log_dir = './trained_model_2_1_two/'
     os.makedirs(monitor_log_dir, exist_ok=True)
     # -------------------- setup controller ---------------------
     config = SDWSNControllerConfig.from_json_file(CONFIG_FILE)
@@ -103,7 +136,8 @@ def main():
     # Train the agent
     best_model = SaveOnBestTrainingRewardCallback(
         check_freq=100, log_dir=monitor_log_dir)
-    train(train_env, log_dir, callback=best_model, model_path=TRAINED_MODEL)
+    # train(train_env, log_dir, callback=best_model, model_path=TRAINED_MODEL)
+    evaluation(env=train_env, model_path=TRAINED_MODEL, controller=controller)
     controller.stop()
     # Delete folders
     # try:

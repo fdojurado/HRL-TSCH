@@ -153,6 +153,15 @@ class Network:
             routes[node] = node.routes_get()
         return routes
 
+    def routes_link_exist(self, src: Node, dst: Node) -> bool:
+        routes_array = []
+        for node, routes in self.routes_get().items():
+            for route in routes.values():
+                route_pair = (
+                    node.id, self.nodes_get(route.nexthop_id).id)
+                routes_array.append(route_pair)
+        return True if (src.id, dst.id) in routes_array else False
+
     def routes_sendall(self):
         logger.debug('Sending all routes')
         sent = 0

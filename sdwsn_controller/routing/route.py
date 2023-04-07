@@ -58,19 +58,19 @@ class RoutingTable():
     def size(self):
         return len(self.routes)
 
-    def get_route(self, destination_id):
+    def get_route(self, destination_id: int):
         return self.routes.get(destination_id)
 
-    def add_route(self, destination_id, nexthop_id) -> Route:
+    def add_route(self, destination_id: int, nexthop_id: int) -> Route:
         if self.routes.get(destination_id):
             return
         logger.debug(
             f'Node {self.node.id}: add route to {destination_id} via {nexthop_id}')
         route = Route(dst_id=destination_id, nexthop_id=nexthop_id)
-        self.routes.update({destination_id: route})
+        self.routes[destination_id] = route
         return route
 
-    def remove_route(self, destination_id):
+    def remove_route(self, destination_id: int):
         logger.debug(f"Node {self.node.id}: remove route to {destination_id}")
         if destination_id in self.routes:
             del self.routes[destination_id]
@@ -81,14 +81,10 @@ class RoutingTable():
     def remove_default_route(self):
         pass
 
-    def lookup_route(self, destination_id):
-        if destination_id in self.routes:
-            return self.routes.get(destination_id)
-
-    def get_nexthop(self, destination_id):
+    def get_nexthop(self, destination_id: int):
         if destination_id == self.node.id:
             return destination_id
-        route = self.lookup_route(destination_id)
+        route = self.get_route(destination_id)
         if route is None:
             logger.debug(
                 f"Node {self.node.id}: no nexthop for {destination_id}")
