@@ -2,6 +2,7 @@ from sdwsn_controller.common import common
 from rich.table import Table
 import types
 import logging
+import numpy as np
 
 # Protocols encapsulated in sdn IP packet
 logger = logging.getLogger(f'main.{__name__}')
@@ -57,11 +58,11 @@ class TSCHScheduleTable():
                 return True
         return False
 
-    def timeslots_available(self, sf_size: int) -> bool:
-        timeslot_free = [True] * sf_size
+    def timeslots_available(self, sf_size: int) -> np.ndarray:
+        timeslot_free = np.ones(sf_size, dtype=bool)
         for schedule in self.tsch_schedules.values():
             timeslot_free[schedule.ts] = False
-        return any(timeslot_free)
+        return timeslot_free
 
     def timeslot_free(self, ts) -> bool:
         for schedule in self.tsch_schedules.values():

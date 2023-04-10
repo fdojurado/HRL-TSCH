@@ -16,6 +16,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import logging
+import numpy as np
 
 from sdwsn_controller.neighbors.neighbor import NeighborTable, Neighbor
 from sdwsn_controller.performance_metrics.energy import EnergySamples
@@ -168,7 +169,7 @@ class Node():
     def tsch_timeslot_free(self, ts) -> bool:
         return self.tsch_schedules.timeslot_free(ts)
 
-    def tsch_timeslots_available(self, sf: int) -> bool:
+    def tsch_timeslots_available(self, sf: int) -> np:
         return self.tsch_schedules.timeslots_available(sf_size=sf)
 
     def tsch_clear(self):

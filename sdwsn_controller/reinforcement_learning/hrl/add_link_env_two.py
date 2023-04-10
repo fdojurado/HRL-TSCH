@@ -156,7 +156,8 @@ class AddLinkEnvTwo(gym.Env):
         # We end the episode if there are not more available timeslots
         ts_avail_tx = src.tsch_timeslots_available(sf=self.max_sf)
         ts_avail_rx = dst.tsch_timeslots_available(sf=self.max_sf)
-        if not ts_avail_tx or not ts_avail_rx:
+        ts_avail = ts_avail_tx & ts_avail_rx
+        if ((not np.any(ts_avail)) and not done):
             # self.network.tsch_print()
             # print("No more available timeslots")
             done = True
