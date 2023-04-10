@@ -22,7 +22,7 @@ from sdwsn_controller.performance_metrics.energy import EnergySamples
 from sdwsn_controller.performance_metrics.delay import DelaySamples
 from sdwsn_controller.performance_metrics.pdr import PDRSamples
 from sdwsn_controller.routing.route import RoutingTable
-from sdwsn_controller.tsch.schedule import TSCHScheduleTable
+from sdwsn_controller.tsch.schedule import TSCHScheduleTable, TSCHSchedule
 
 logger = logging.getLogger(f'main.{__name__}')
 
@@ -159,7 +159,7 @@ class Node():
     def tsch_last_ch(self):
         return self.tsch_schedules.last_ch
 
-    def tsch_link_at(self, ch, ts):
+    def tsch_link_at(self, ch: int, ts: int) -> TSCHSchedule | None:
         return self.tsch_schedules.get_schedule(ch=ch, ts=ts)
 
     def tsch_link_exists(self, dst_id):

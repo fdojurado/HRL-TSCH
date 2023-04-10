@@ -110,6 +110,55 @@ def get_obs_all_nodes(network: object, max_ch: int, max_sf: int,
     return obs
 
 
+def get_obs_link(network: object, max_ch: int, max_sf: int,
+                 min_value: float, max_value: float,
+                 nodes_prime_assignments: Dict[int, int],
+                 link: Tuple[int, int]) -> np.ndarray:
+    """
+    Get observations from all sensor nodes in the network.
+
+    Args:
+        network (object): The network object.
+        max_ch (int): The maximum number of channels.
+        max_sf (int): The maximum number of spreading factors.
+        min_value (float): The minimum possible value for the observations.
+        max_value (float): The maximum possible value for the observations.
+        nodes_prime_assignments (Dict[int, int]): A dictionary containing the prime assignments
+            for each node.
+
+    Returns:
+        np.ndarray: A 1D array containing the observations from all sensor nodes and the routing matrix.
+    """
+    # network.tsch_print()
+    src = network.nodes_get(link[0])
+    dst = network.nodes_get(link[1])
+    obs_src = get_obs_per_node(max_ch=max_ch, max_sf=max_sf,
+                               min_value=min_value, max_value=max_value,
+                               nodes_prime_assignments=nodes_prime_assignments,
+                               node=src)
+    # print(f"observation src: {obs_src}")
+    obs_dst = get_obs_per_node(max_ch=max_ch, max_sf=max_sf,
+                               min_value=min_value, max_value=max_value,
+                               nodes_prime_assignments=nodes_prime_assignments,
+                               node=dst)
+    # print(f"observation dst: {obs_dst}")
+    obs = np.append(obs_src, obs_dst)
+    # print(f"observation append: {obs}")
+    # Append the overall TSCH schedule occupation
+    tsch_schedules_array = np.zeros((max_ch, max_sf))
+    for node in network.nodes.values():
+        for sch in node.tsch_get().values():
+            # We assume that for every Tx slot,
+            # there is a corresponding Rx slot
+            if sch.schedule_type == 1:  # Tx?
+                tsch_schedules_array[sch.ch, sch.ts] = 1
+    # print(f"tsch schedule: {tsch_schedules_array}")
+    tsch_schedules_array = tsch_schedules_array.flatten()
+    obs = np.append(obs, tsch_schedules_array)
+    # print(f"observation append 2: {obs}")
+    return obs
+
+
 def get_route_obs(network: object, number_sensors: int) -> np.ndarray:
     """
     Generates an observation array of shape (number_sensors, number_sensors) representing

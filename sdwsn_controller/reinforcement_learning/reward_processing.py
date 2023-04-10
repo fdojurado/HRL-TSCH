@@ -77,7 +77,7 @@ class EmulatedRewardProcessing(RewardProcessing):
         pdr_wam, pdf_mean = self.__get_network_pdr()
         # Calculate the reward
         reward = 2-1*(alpha*power_normalized+beta *
-                      delay_normalized-delta*pdr_wam)
+                      delay_normalized+(1-delta*pdr_wam))
         info = {
             "timestamp": sample_time,
             "alpha": alpha,

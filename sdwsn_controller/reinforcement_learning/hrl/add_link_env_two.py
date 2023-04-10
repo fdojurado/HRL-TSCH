@@ -38,14 +38,14 @@ class Slot:
     def __init__(
             self,
             # 0 add, 1 remove
-            action: int,
+            # action: int,
             ch: int,
             ts: int
     ) -> None:
-        assert isinstance(action, int)
+        # assert isinstance(action, int)
         assert isinstance(ch, int)
         assert isinstance(ts, int)
-        self.action = action
+        # self.action = action
         self.ch = ch
         self.ts = ts
 
@@ -84,11 +84,11 @@ class AddLinkEnvTwo(gym.Env):
         self.actions_dict = {}
         count = 0
         # Add and remove actions
-        for action in range(2):
-            for ch in range(self.max_ch):
-                for ts in range(self.max_sf):
-                    self.actions_dict[count] = Slot(action, ch, ts)
-                    count += 1
+        # for action in range(2):
+        for ch in range(self.max_ch):
+            for ts in range(self.max_sf):
+                self.actions_dict[count] = Slot(ch, ts)
+                count += 1
         # Do nothing action
         # self.actions_dict[count] = Slot(2, 0, 0)
         # Print all possible actions
@@ -98,9 +98,7 @@ class AddLinkEnvTwo(gym.Env):
         n_actions = len(self.actions_dict)
         self.action_space = spaces.Discrete(n_actions)
         # # of TSCH slots + routing
-        self.n_observations = self.max_ch * self.max_sf *\
-            self.number_sensors + (self.number_sensors+1) * \
-            (self.number_sensors+1)
+        self.n_observations = self.max_ch * self.max_sf * 3
         self.observation_space = spaces.Box(low=0, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
@@ -110,74 +108,58 @@ class AddLinkEnvTwo(gym.Env):
         # Execute one time step within the environment
         # action is the index of combination of ch, ts
         # self.network.tsch_print()
-        action_type = self.actions_dict[action].action
         ch = self.actions_dict[action].ch
         ts = self.actions_dict[action].ts
         src = self.network.nodes_get(self.link[0])
         dst = self.network.nodes_get(self.link[1])
         # print(
-        #     f"action #: {action} (type:{action_type}) link: {self.link} ch: {ch}, ts: {ts}")
+        #     f"action #: {action} link: {self.link} ch: {ch}, ts: {ts}")
         # Check if the link exist in the routing table, otherwise we penalize
         if not self.network.routes_link_exist(src=src, dst=dst):
             return None, -1, True, {}
         # Match action with the action space
         try:
-            match action_type:
-                case 0:
-                    # We first add the Tx link at the given timeslot
-                    add_tx = src.tsch_add_link(
-                        cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
-                    # We penalize the action if the Tx slot cannot be added
-                    if add_tx is None:
-                        reward -= 1
-                        done = True
-                        raise Exception("cannot add link")
-                    reward += 2
-                    # Add Rx slot
-                    add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
-                    # We penalize the action if the Rx slot cannot be added
-                    if add_rx is None:
-                        reward -= 1
-                        done = True
-                        raise Exception("cannot add link")
-                    reward += 2
-                case 1:
-                    # If the link is not in the TSCH scheduler, we terminate
-                    # the episode
-                    coordinates = src.tsch_link_at(ch=ch, ts=ts)
-                    if (coordinates is None or coordinates.dst_id != dst.id):
-                        # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
-                        #         it does not exist in {src.id}")
-                        reward -= 1
-                        done = True
-                        raise Exception("cannot remove link")
-                    reward += 2
-                    # Remove Tx slot
-                    src.tsch_remove_link(ch=ch, ts=ts)
-                    # Remove Rx slot
-                    dst.tsch_remove_link(ch=ch, ts=ts)
-                    # Check if the action is valid, an action is valid if
-                    # it has at least one slot to dst in the TSCH schedule
-                    if not src.tsch_link_exists(dst.id):
-                        # print(f"The route {rt} does not exist in the \
-                        # TSCH schedule")
-                        reward -= 1
-                        done = True
-                        raise Exception("cannot remove link")
-                    reward += 2
-                # case 2:
-                #     # Do nothing
-                #     pass
+            # We first check if the slot is free across all nodes
+            # We dont support overlapping links
+            if not self.network.tsch_slot_free(ch=ch, ts=ts):
+                reward -= 1
+                done = True
+            reward += 1
+            # We first add the Tx link at the given timeslot
+            add_tx = src.tsch_add_link(
+                cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
+            # We penalize the action if the Tx slot cannot be added
+            if add_tx is None:
+                reward -= 1
+                done = True
+                raise Exception("cannot add link")
+            reward += 1
+            # Add Rx slot
+            add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
+            # We penalize the action if the Rx slot cannot be added
+            if add_rx is None:
+                reward -= 1
+                done = True
+                raise Exception("cannot add link")
+            reward += 1
         except Exception as e:
             pass
         # All good, we can now run the simulation
         # The observations is an array of the current TSCH schedule,
         # user requirements, and power, delay and pdr normalized.
-        obs = common.get_obs_all_nodes(network=self.network,
-                                       max_ch=self.max_ch, max_sf=self.max_sf,
-                                       min_value=self.nodes_min, max_value=self.nodes_max,
-                                       nodes_prime_assignments=self.nodes_prime_assignments)
+        obs = common.get_obs_link(network=self.network,
+                                  max_ch=self.max_ch, max_sf=self.max_sf,
+                                  min_value=self.nodes_min, max_value=self.nodes_max,
+                                  nodes_prime_assignments=self.nodes_prime_assignments,
+                                  link=self.link)
         info = {}
+        # We end the episode if there are not more available timeslots
+        ts_avail_tx = src.tsch_timeslots_available(sf=self.max_sf)
+        ts_avail_rx = dst.tsch_timeslots_available(sf=self.max_sf)
+        if not ts_avail_tx or not ts_avail_rx:
+            # self.network.tsch_print()
+            # print("No more available timeslots")
+            done = True
         return obs, reward, done, info
 
     def reset(self):
@@ -198,7 +180,8 @@ class AddLinkEnvTwo(gym.Env):
         self.paths = self.controller.compute_routes(G)
         # Set the initial SF size, this has to be greater that the # sensors
         # We now set the TSCH schedules for the current routing
-        self.controller.compute_tsch_schedule(self.paths, self.max_sf)
+        self.controller.compute_tsch_schedule(
+            self.paths, self.max_sf, link=self.link, num_links=1)
         if not self.env_running:
             self.env_running = True
             # We now set and save the user requirements
@@ -215,10 +198,11 @@ class AddLinkEnvTwo(gym.Env):
             self.controller.send_tsch_schedules()
             # Wait for the network to settle
             self.controller.wait()
-        obs = common.get_obs_all_nodes(network=self.network,
-                                       max_ch=self.max_ch, max_sf=self.max_sf,
-                                       min_value=self.nodes_min, max_value=self.nodes_max,
-                                       nodes_prime_assignments=self.nodes_prime_assignments)
+        obs = common.get_obs_link(network=self.network,
+                                  max_ch=self.max_ch, max_sf=self.max_sf,
+                                  min_value=self.nodes_min, max_value=self.nodes_max,
+                                  nodes_prime_assignments=self.nodes_prime_assignments,
+                                  link=self.link)
         return obs
 
     def render(self, mode='console'):

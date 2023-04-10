@@ -214,9 +214,9 @@ class BaseController(ABC):
         if self.tsch_scheduler:
             return self.network.tsch_sendall()
 
-    def compute_tsch_schedule(self, path, current_sf_size):
+    def compute_tsch_schedule(self, path, current_sf_size, **kwargs):
         if self.tsch_scheduler:
-            self.tsch_scheduler.run(path, current_sf_size)
+            self.tsch_scheduler.run(path, current_sf_size, **kwargs)
 
     @ property
     def last_tsch_link(self):

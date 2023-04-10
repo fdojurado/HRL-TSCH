@@ -225,6 +225,19 @@ class Network:
                 return False
         return True
 
+    def tsch_slot_free(self, ch: int, ts: int) -> bool:
+        for node in self.nodes.values():
+            if node.tsch_link_at(ch=ch, ts=ts) is not None:
+                return False
+        return True
+
+    def tsch_timeslot_available_network(self) -> bool:
+        timeslot_free = [True] * self.tsch_max_sf
+        for node in self.nodes.values():
+            for sch in node.tsch_get().values():
+                timeslot_free[sch.ts] = False
+        return any(timeslot_free)
+
     def tsch_timeslot_available_nodes(self, node: Node) -> bool:
         return node.tsch_timeslots_available(sf=self.tsch_max_sf)
 
