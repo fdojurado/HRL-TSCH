@@ -138,7 +138,7 @@ def get_obs_link(network: object, max_ch: int, max_sf: int,
                  nodes_prime_assignments: Dict[int, int],
                  link: Tuple[int, int]) -> np.ndarray:
     """
-    Get observations from all sensor nodes in the network.
+    Get observations from the given link in the network.
 
     Args:
         network (object): The network object.
@@ -232,6 +232,24 @@ def get_obs_per_node(max_ch: int, max_sf: int,
     # print(f'obs for node {node.id}: {obs}')
     obs = obs.flatten()
     return obs
+
+
+def get_timeslots_available(src: Node, dst: Node, max_sf: int):
+    """
+    Get the timeslots available for transmission and reception between two nodes.
+
+    Args:
+        src (Node): The source node.
+        dst (Node): The destination node.
+        max_sf (int): The maximum slotframe size.
+
+    Returns:
+        A set of timeslots that are available for both transmission and reception.
+    """
+    ts_avail_tx = src.tsch_timeslots_available(sf=max_sf)
+    ts_avail_rx = dst.tsch_timeslots_available(sf=max_sf)
+    ts_avail = ts_avail_tx & ts_avail_rx
+    return ts_avail
 
 
 def get_reward(controller: object) -> float:

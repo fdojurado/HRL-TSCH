@@ -86,7 +86,7 @@ class RandomScheduler(TSCHScheduler):
                         self.add_random_link(
                             tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
                         # Add redundant links
-                        if link == (tx_node.id, rx_node.id):
+                        if link is not None and link == (tx_node.id, rx_node.id):
                             if nums_links > 1:
                                 for _ in range(nums_links-1):
                                     self.add_random_link(

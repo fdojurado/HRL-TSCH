@@ -146,11 +146,7 @@ class RemoveLinkEnv(gym.Env):
         # All good, we can now run the simulation
         # The observations is an array of the current TSCH schedule,
         # user requirements, and power, delay and pdr normalized.
-        obs = common.get_obs_link(network=self.network,
-                                  max_ch=self.max_ch, max_sf=self.max_sf,
-                                  min_value=self.nodes_min, max_value=self.nodes_max,
-                                  nodes_prime_assignments=self.nodes_prime_assignments,
-                                  link=self.link)
+        obs = self.get_obs()
         info = {}
         # We end the episode if there is only one more slot
         # to dst in the TSCH schedule
@@ -159,6 +155,14 @@ class RemoveLinkEnv(gym.Env):
             done = True
         reward += 1
         return obs, reward, done, info
+
+    def get_obs(self):
+        obs = common.get_obs_link(network=self.network,
+                                  max_ch=self.max_ch, max_sf=self.max_sf,
+                                  min_value=self.nodes_min, max_value=self.nodes_max,
+                                  nodes_prime_assignments=self.nodes_prime_assignments,
+                                  link=self.link)
+        return obs
 
     def reset(self):
         # print("resetting environment")
@@ -197,11 +201,7 @@ class RemoveLinkEnv(gym.Env):
             self.controller.send_tsch_schedules()
             # Wait for the network to settle
             self.controller.wait()
-        obs = common.get_obs_link(network=self.network,
-                                  max_ch=self.max_ch, max_sf=self.max_sf,
-                                  min_value=self.nodes_min, max_value=self.nodes_max,
-                                  nodes_prime_assignments=self.nodes_prime_assignments,
-                                  link=self.link)
+        obs = self.get_obs()
         return obs
 
     def render(self, mode='console'):

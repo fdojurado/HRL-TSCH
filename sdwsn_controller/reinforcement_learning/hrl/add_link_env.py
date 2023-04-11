@@ -148,21 +148,24 @@ class AddLinkEnv(gym.Env):
         # All good, we can now run the simulation
         # The observations is an array of the current TSCH schedule,
         # user requirements, and power, delay and pdr normalized.
-        obs = common.get_obs_link(network=self.network,
-                                  max_ch=self.max_ch, max_sf=self.max_sf,
-                                  min_value=self.nodes_min, max_value=self.nodes_max,
-                                  nodes_prime_assignments=self.nodes_prime_assignments,
-                                  link=self.link)
+        obs = self.get_obs()
         info = {}
         # We end the episode if there are not more available timeslots
-        ts_avail_tx = src.tsch_timeslots_available(sf=self.max_sf)
-        ts_avail_rx = dst.tsch_timeslots_available(sf=self.max_sf)
-        ts_avail = ts_avail_tx & ts_avail_rx
+        ts_avail = common.get_timeslots_available(
+            src=src, dst=dst, max_sf=self.max_sf)
         if ((not np.any(ts_avail)) and not done):
             # self.network.tsch_print()
             # print("No more available timeslots")
             done = True
         return obs, reward, done, info
+
+    def get_obs(self):
+        obs = common.get_obs_link(network=self.network,
+                                  max_ch=self.max_ch, max_sf=self.max_sf,
+                                  min_value=self.nodes_min, max_value=self.nodes_max,
+                                  nodes_prime_assignments=self.nodes_prime_assignments,
+                                  link=self.link)
+        return obs
 
     def reset(self):
         # print("resetting environment")
@@ -200,11 +203,7 @@ class AddLinkEnv(gym.Env):
             self.controller.send_tsch_schedules()
             # Wait for the network to settle
             self.controller.wait()
-        obs = common.get_obs_link(network=self.network,
-                                  max_ch=self.max_ch, max_sf=self.max_sf,
-                                  min_value=self.nodes_min, max_value=self.nodes_max,
-                                  nodes_prime_assignments=self.nodes_prime_assignments,
-                                  link=self.link)
+        obs = self.get_obs()
         return obs
 
     def render(self, mode='console'):
