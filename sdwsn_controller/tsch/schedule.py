@@ -58,6 +58,13 @@ class TSCHScheduleTable():
                 return True
         return False
 
+    def get_number_of_links_to(self, dst_id: int) -> int:
+        counter = 0
+        for schedule in self.tsch_schedules.values():
+            if schedule.dst_id == dst_id:
+                counter += 1
+        return counter
+
     def timeslots_available(self, sf_size: int) -> np.ndarray:
         timeslot_free = np.ones(sf_size, dtype=bool)
         for schedule in self.tsch_schedules.values():

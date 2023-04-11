@@ -24,7 +24,7 @@ from sdwsn_controller.config.performance_metrics import \
 from sdwsn_controller.config.reinforcement_learning import REINFORCEMENTLEARNINGConfig
 from sdwsn_controller.reinforcement_learning.env import SlotFrameEnv
 from sdwsn_controller.reinforcement_learning.hrl.add_link_env import AddLinkEnv
-from sdwsn_controller.reinforcement_learning.hrl.add_link_env_two import AddLinkEnvTwo
+from sdwsn_controller.reinforcement_learning.hrl.remove_link_env import RemoveLinkEnv
 from sdwsn_controller.reinforcement_learning.rl_tsch_scheduler_env import RLTSCHSchedulerEnv
 
 
@@ -71,7 +71,7 @@ ENV = {
     "slotframeEnv": SlotFrameEnv,
     "RLTSCHSchedulerEnv": RLTSCHSchedulerEnv,
     "AddLinkEnv": AddLinkEnv,
-    "AddLinkEnvTwo": AddLinkEnvTwo
+    "RemoveLinkEnv": RemoveLinkEnv
 }
 
 from sdwsn_controller.controller.container_controller import ContainerController

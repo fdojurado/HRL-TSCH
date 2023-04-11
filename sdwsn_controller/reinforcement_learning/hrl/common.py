@@ -80,7 +80,7 @@ def get_obs_all_nodes(network: object, max_ch: int, max_sf: int,
                       min_value: float, max_value: float,
                       nodes_prime_assignments: Dict[int, int]) -> np.ndarray:
     """
-    Get observations from all sensor nodes in the network.
+    Get observations from all sensor nodes in the network and the routing matrix.
 
     Args:
         network (object): The network object.
@@ -110,6 +110,29 @@ def get_obs_all_nodes(network: object, max_ch: int, max_sf: int,
     return obs
 
 
+def get_tsch_schedules(network: object, max_ch: int, max_sf: int) -> np.ndarray:
+    """
+    Get the overall TSCH schedule occupation for all nodes in the network.
+
+    Args:
+        network (object): The network object.
+        max_ch (int): The maximum number of channels.
+        max_sf (int): The maximum number of timeslots.
+
+    Returns:
+        np.ndarray: A 1D array containing the overall TSCH schedule occupation for all nodes in the network.
+    """
+    tsch_schedules_array = np.zeros((max_ch, max_sf))
+    for node in network.nodes.values():
+        for sch in node.tsch_get().values():
+            # We assume that for every Tx slot,
+            # there is a corresponding Rx slot
+            if sch.schedule_type == 1:  # Tx?
+                tsch_schedules_array[sch.ch, sch.ts] = 1
+    tsch_schedules_array = tsch_schedules_array.flatten()
+    return tsch_schedules_array
+
+
 def get_obs_link(network: object, max_ch: int, max_sf: int,
                  min_value: float, max_value: float,
                  nodes_prime_assignments: Dict[int, int],
@@ -125,6 +148,7 @@ def get_obs_link(network: object, max_ch: int, max_sf: int,
         max_value (float): The maximum possible value for the observations.
         nodes_prime_assignments (Dict[int, int]): A dictionary containing the prime assignments
             for each node.
+        link (Tuple[int, int]): The link tuple.
 
     Returns:
         np.ndarray: A 1D array containing the observations from all sensor nodes and the routing matrix.
@@ -145,15 +169,8 @@ def get_obs_link(network: object, max_ch: int, max_sf: int,
     obs = np.append(obs_src, obs_dst)
     # print(f"observation append: {obs}")
     # Append the overall TSCH schedule occupation
-    tsch_schedules_array = np.zeros((max_ch, max_sf))
-    for node in network.nodes.values():
-        for sch in node.tsch_get().values():
-            # We assume that for every Tx slot,
-            # there is a corresponding Rx slot
-            if sch.schedule_type == 1:  # Tx?
-                tsch_schedules_array[sch.ch, sch.ts] = 1
-    # print(f"tsch schedule: {tsch_schedules_array}")
-    tsch_schedules_array = tsch_schedules_array.flatten()
+    tsch_schedules_array = get_tsch_schedules(
+        network=network, max_ch=max_ch, max_sf=max_sf)
     obs = np.append(obs, tsch_schedules_array)
     # print(f"observation append 2: {obs}")
     return obs

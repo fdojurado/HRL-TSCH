@@ -36,15 +36,15 @@ import logging.config
 from stable_baselines3 import DQN, PPO, A2C
 from stable_baselines3.common.monitor import Monitor
 
-TRAIN = 0
+TRAIN = 1
 CONFIG_FILE = "hrl.json"
 # TRAINED_MODEL = None
 # get the path of this example
 SELF_PATH = os.path.dirname(os.path.abspath(__file__))
-TRAINED_MODEL = os.path.normpath(os.path.join(
-    SELF_PATH, "trained_model_2_1_two", "best_model.zip"))
 # TRAINED_MODEL = os.path.normpath(os.path.join(
-#     SELF_PATH, "pre-trained", "add_link", "2_1.zip"))
+#     SELF_PATH, "trained_model_2_1_two", "best_model.zip"))
+TRAINED_MODEL = os.path.normpath(os.path.join(
+    SELF_PATH, "pre-trained", "remove_link", "2_1.zip"))
 
 
 def train(env, log_dir, callback, model_path=None):

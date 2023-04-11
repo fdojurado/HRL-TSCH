@@ -163,8 +163,11 @@ class Node():
     def tsch_link_at(self, ch: int, ts: int) -> TSCHSchedule | None:
         return self.tsch_schedules.get_schedule(ch=ch, ts=ts)
 
-    def tsch_link_exists(self, dst_id):
+    def tsch_link_exists(self, dst_id) -> bool:
         return self.tsch_schedules.get_destination(dst_id=dst_id)
+
+    def tsch_links_to_destination(self, dst_id: int) -> int:
+        return self.tsch_schedules.get_number_of_links_to(dst_id=dst_id)
 
     def tsch_timeslot_free(self, ts) -> bool:
         return self.tsch_schedules.timeslot_free(ts)

@@ -50,7 +50,7 @@ class Slot:
         self.ts = ts
 
 
-class AddLinkEnvTwo(gym.Env):
+class RemoveLinkEnv(gym.Env):
 
     def __init__(
             self,
@@ -62,7 +62,7 @@ class AddLinkEnvTwo(gym.Env):
             link_dst: int,
             **kwargs
     ) -> None:
-        super(AddLinkEnvTwo, self).__init__()
+        super(RemoveLinkEnv, self).__init__()
         # Set the link to assign the best action
         self.link = tuple((link_src, link_dst))
         # Variable to control the environment initialization
@@ -110,38 +110,37 @@ class AddLinkEnvTwo(gym.Env):
         # self.network.tsch_print()
         ch = self.actions_dict[action].ch
         ts = self.actions_dict[action].ts
+        # set src and dst nodes
         src = self.network.nodes_get(self.link[0])
         dst = self.network.nodes_get(self.link[1])
         # print(
         #     f"action #: {action} link: {self.link} ch: {ch}, ts: {ts}")
         # Check if the link exist in the routing table, otherwise we penalize
-        if not self.network.routes_link_exist(src=src, dst=dst):
-            return None, -1, True, {}
+        # if not self.network.routes_link_exist(src=src, dst=dst):
+        #     return None, -1, True, {}
         # Match action with the action space
         try:
-            # We first check if the slot is free across all nodes
-            # We dont support overlapping links
-            if not self.network.tsch_slot_free(ch=ch, ts=ts):
+            # we terminate the episode if the link is not in the TSCH scheduler
+            #  or the destination doesn't match
+            coordinates = src.tsch_link_at(ch=ch, ts=ts)
+            if (coordinates is None):
+                # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
+                #         it does not exist in {src.id}")
                 reward -= 1
                 done = True
+                raise Exception("cannot remove link")
             reward += 1
-            # We first add the Tx link at the given timeslot
-            add_tx = src.tsch_add_link(
-                cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
-            # We penalize the action if the Tx slot cannot be added
-            if add_tx is None:
+            if coordinates.dst_id != dst.id:
+                # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
+                #         dst {dst.id} doest not exist in {src.id}")
                 reward -= 1
                 done = True
-                raise Exception("cannot add link")
+                raise Exception("cannot remove link")
             reward += 1
-            # Add Rx slot
-            add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
-            # We penalize the action if the Rx slot cannot be added
-            if add_rx is None:
-                reward -= 1
-                done = True
-                raise Exception("cannot add link")
-            reward += 1
+            # Remove Tx slot
+            src.tsch_remove_link(ch=ch, ts=ts)
+            # Remove Rx slot
+            dst.tsch_remove_link(ch=ch, ts=ts)
         except Exception as e:
             pass
         # All good, we can now run the simulation
@@ -153,14 +152,12 @@ class AddLinkEnvTwo(gym.Env):
                                   nodes_prime_assignments=self.nodes_prime_assignments,
                                   link=self.link)
         info = {}
-        # We end the episode if there are not more available timeslots
-        ts_avail_tx = src.tsch_timeslots_available(sf=self.max_sf)
-        ts_avail_rx = dst.tsch_timeslots_available(sf=self.max_sf)
-        ts_avail = ts_avail_tx & ts_avail_rx
-        if ((not np.any(ts_avail)) and not done):
-            # self.network.tsch_print()
-            # print("No more available timeslots")
+        # We end the episode if there is only one more slot
+        # to dst in the TSCH schedule
+        if ((src.tsch_links_to_destination(dst.id) < 2)
+                and (not done)):
             done = True
+        reward += 1
         return obs, reward, done, info
 
     def reset(self):
@@ -182,7 +179,8 @@ class AddLinkEnvTwo(gym.Env):
         # Set the initial SF size, this has to be greater that the # sensors
         # We now set the TSCH schedules for the current routing
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, link=self.link, num_links=1)
+            self.paths, self.max_sf, link=self.link, num_links=5)
+        # self.network.tsch_print()
         if not self.env_running:
             self.env_running = True
             # We now set and save the user requirements
