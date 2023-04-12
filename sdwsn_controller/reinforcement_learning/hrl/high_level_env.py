@@ -89,6 +89,10 @@ class HighLevelEnv(gym.Env):
         # self.max_ts = max_ts
         self.max_ch = max_ch
         self.max_sf = max_sf
+        # Assign prime number to sensor nodes
+        self.nodes_prime_assignments, self.nodes_min, self.nodes_max = \
+            common.nodes_prime_assignments(self.number_sensors)
+        print(f"nodes_prime_assignments: {self.nodes_prime_assignments}")
         # Get all add-link pre-trained models
         add_link_models = os.listdir(PRE_TRAINED_ADD_LINK_MODELS_PATH)
         add_link_models = [f for f in add_link_models if os.path.isfile(
@@ -97,8 +101,7 @@ class HighLevelEnv(gym.Env):
                                      os.path.join(
                                          PRE_TRAINED_ADD_LINK_MODELS_PATH, name)
                                      for name in add_link_models}
-        print(self.add_link_models_dict)
-        print(f"add_link_models_dict: {self.add_link_models_dict}")
+        # print(f"add_link_models_dict: {self.add_link_models_dict}")
         # Get all remove-link pre-trained models
         remove_link_models = os.listdir(PRE_TRAINED_RM_LINK_MODELS_PATH)
         remove_link_models = [f for f in remove_link_models if os.path.isfile(
@@ -107,9 +110,7 @@ class HighLevelEnv(gym.Env):
                                         os.path.join(
                                             PRE_TRAINED_RM_LINK_MODELS_PATH, name)
                                         for name in remove_link_models}
-        print(self.remove_link_models_dict)
-
-        print(f"remove_link_models_dict: {self.remove_link_models_dict}")
+        # print(f"remove_link_models_dict: {self.remove_link_models_dict}")
         # Define the actions
         self.actions_dict = {}
         # Generate all possible pairs of positive integers a and b
@@ -132,7 +133,7 @@ class HighLevelEnv(gym.Env):
                                      link_src=pair[0],
                                      link_dst=pair[1])
                     model = DQN.load(
-                        self.add_link_models_dict.get(pair), env=env)
+                        self.add_link_models_dict.get(pair), custom_objects={'action_space': env.action_space})
                 if (action == action_types.RM_LINK and
                         self.remove_link_models_dict.get(pair) is not None):
                     env = RemoveLinkEnv(controller=self.controller,
@@ -142,7 +143,7 @@ class HighLevelEnv(gym.Env):
                                         link_src=pair[0],
                                         link_dst=pair[1])
                     model = DQN.load(
-                        self.remove_link_models_dict.get(pair), env=env)
+                        self.remove_link_models_dict.get(pair), custom_objects={'action_space': env.action_space})
                 if env is not None:
                     self.actions_dict[counter] = Link(action=action,
                                                       src=pair[0], dst=pair[1],
@@ -155,10 +156,13 @@ class HighLevelEnv(gym.Env):
         n_actions = len(self.actions_dict)
         self.action_space = spaces.Discrete(n_actions)
         # Observation space: routing matrix (No. of sensors x No. of sensors),
+        # TSCH schedule (max_ch x max_sf),
         # user requirements (alpha, beta, gamma),
         # normalized power consumption, normalized delay, and
         # normalized reliability
-        self.n_observations = (self.number_sensors+1)*(self.number_sensors+1)+6
+        self.n_observations = (self.number_sensors+1) * \
+            (self.number_sensors+1) + \
+            (self.max_ch * self.max_sf)*(self.number_sensors+1)+6
         self.observation_space = spaces.Box(low=0, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
@@ -202,9 +206,10 @@ class HighLevelEnv(gym.Env):
                 self.controller.network.tsch_print()
                 action, _ = model.predict(env.get_obs(), deterministic=True)
                 print(f"Action: {action}")
-                obs, reward, done, info = env.step(int(action))
+                action_obs, action_reward, action_done, action_info = env.step(
+                    int(action))
                 print(
-                    f"obs: {obs}, reward: {reward} info: {info} done: {done}")
+                    f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
             case action_types.RM_LINK:
                 self.controller.network.tsch_print()
                 # Before removing the link, we make sure that there exists
@@ -213,25 +218,40 @@ class HighLevelEnv(gym.Env):
                     print(
                         f"link {src} -> {dst} does not have at least two available timeslots")
                     return None, -1, True, {}
-                reward += 1
+                reward += 2
                 print(f"removing link {src} -> {dst}")
                 action, _ = model.predict(env.get_obs(), deterministic=True)
                 print(f"Action: {action}")
-                obs, reward, done, info = env.step(int(action))
+                action_obs, action_reward, action_done, action_info = env.step(
+                    int(action))
                 print(
-                    f"obs: {obs}, reward: {reward} info: {info} done: {done}")
-        obs, reward = self.get_obs()
-        return obs, reward, done, info
+                    f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+        # Send the entire TSCH schedule
+        self.controller.send_tsch_schedules()
+        # Wait for the network to settle
+        self.controller.wait()
+        # Get the new observations
+        new_obs, new_reward = self.get_obs()
+        reward += new_reward
+        return new_obs, reward, done, {}
 
     def get_obs(self):
         # Get routing matrix
-        routing_obs = common.get_route_obs(
-            network=self.network, number_sensors=self.number_sensors+1)
-        print(f"routing_obs: {routing_obs}")
+        nodes_obs = common.get_obs_all_nodes(network=self.network,
+                                             max_ch=self.max_ch,
+                                             max_sf=self.max_sf,
+                                             min_value=self.nodes_min,
+                                             max_value=self.nodes_max,
+                                             nodes_prime_assignments=self.nodes_prime_assignments)
+        print(f"routing_obs: {nodes_obs}")
+        # Append the overall TSCH schedule occupation
+        tsch_obs = common.get_tsch_schedules(
+            network=self.network, max_ch=self.max_ch, max_sf=self.max_sf)
+        obs = np.append(nodes_obs, tsch_obs)
         # Get user requirements
         user_req_obs = np.array(self.controller.user_requirements).flatten()
         print(f"user_req_obs: {user_req_obs}")
-        obs = np.append(routing_obs, user_req_obs)
+        obs = np.append(obs, user_req_obs)
         # Get metrics
         # We now save the observations with reward None
         metrics = common.get_reward(controller=self.controller)
