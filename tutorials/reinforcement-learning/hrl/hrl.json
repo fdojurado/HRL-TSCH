@@ -3,7 +3,7 @@
     "controller_type": "native controller",
     "network": {
         "name": "Cooja",
-        "processing_window": 30
+        "processing_window": 40
     },
     "sink_comm": {
         "name": "socket",
