@@ -48,6 +48,14 @@ action_types = types.SimpleNamespace()
 action_types.ADD_LINK = 0
 action_types.RM_LINK = 1
 
+user_requirements = types.SimpleNamespace()
+user_requirements.BALANCED = (0.4, 0.3, 0.3)
+user_requirements.ENERGY = (0.8, 0.1, 0.1)
+user_requirements.DELAY = (0.1, 0.8, 0.1)
+user_requirements.RELIABILITY = (0.1, 0.1, 0.8)
+user_requirements.ALL = [user_requirements.BALANCED, user_requirements.ENERGY,
+                         user_requirements.DELAY, user_requirements.RELIABILITY]
+
 
 class Link:
     def __init__(
@@ -262,8 +270,6 @@ class HighLevelEnv(gym.Env):
         return obs, metrics['reward']
 
     def reset(self):
-        # Load RL low-level models
-
         print("resetting environment")
         # Select the routing protocol to run
         select_routing_protocol = random.choice(list(ROUTING_PROTOCOLS))
@@ -273,6 +279,7 @@ class HighLevelEnv(gym.Env):
         # Reset the state of the environment to an initial state
         self.controller.router = routing_protocol_class(self.network)
         if not self.env_running:
+            self.env_running = True
             self.controller.reset()
             self.controller.wait()
         # We get the network links, useful when calculating the routing
@@ -284,22 +291,15 @@ class HighLevelEnv(gym.Env):
         self.controller.compute_tsch_schedule(
             self.paths, self.max_sf, num_links=3)
         # self.network.tsch_print()
-        if not self.env_running:
-            self.env_running = True
-            # We now set and save the user requirements
-            balanced = (0.4, 0.3, 0.3)
-            energy = (0.8, 0.1, 0.1)
-            delay = (0.1, 0.8, 0.1)
-            reliability = (0.1, 0.1, 0.8)
-            user_req = [balanced, energy, delay, reliability]
-            select_user_req = random.choice(user_req)
-            self.controller.user_requirements = select_user_req
-            # Send the entire routes
-            self.controller.send_routes()
-            # Send the entire TSCH schedule
-            self.controller.send_tsch_schedules()
-            # Wait for the network to settle
-            self.controller.wait()
+        # We now set and save the user requirements
+        self.controller.user_requirements = random.choice(
+            user_requirements.ALL)
+        # Send the entire routes
+        self.controller.send_routes()
+        # Send the entire TSCH schedule
+        self.controller.send_tsch_schedules()
+        # Wait for the network to settle
+        self.controller.wait()
         # Get the observations
         obs, _ = self.get_obs()
         return obs
