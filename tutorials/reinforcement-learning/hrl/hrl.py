@@ -36,15 +36,19 @@ import logging.config
 from stable_baselines3 import DQN, PPO, A2C
 from stable_baselines3.common.monitor import Monitor
 
-TRAIN = 1
+TRAIN = 0
 CONFIG_FILE = "hrl.json"
-TRAINED_MODEL = None
+# TRAINED_MODEL = None
 # get the path of this example
 SELF_PATH = os.path.dirname(os.path.abspath(__file__))
+# get path of the pre_trained models
+REPO_PATH = os.path.dirname(os.path.dirname(os.path.dirname(SELF_PATH)))
+PRE_TRAINED_PATH = os.path.normpath(os.path.join(
+    REPO_PATH, "sdwsn_controller", "reinforcement_learning", "hrl", "pre_trained"))
 # TRAINED_MODEL = os.path.normpath(os.path.join(
 #     SELF_PATH, "trained_model_2_1_two", "best_model.zip"))
-# TRAINED_MODEL = os.path.normpath(os.path.join(
-#     SELF_PATH, "pre-trained", "remove_link", "2_1.zip"))
+TRAINED_MODEL = os.path.normpath(os.path.join(
+    PRE_TRAINED_PATH, "sf_17", "add_link", "2_1.zip"))
 
 
 def train(env, log_dir, callback, model_path=None):
@@ -52,7 +56,7 @@ def train(env, log_dir, callback, model_path=None):
     Just use the PPO algorithm.
     """
     if model_path:
-        model = DQN.load(model_path, env=env)
+        model = PPO.load(model_path, env=env)
     else:
         model = DQN("MlpPolicy",
                     env,
@@ -64,14 +68,14 @@ def train(env, log_dir, callback, model_path=None):
                     exploration_fraction=0.5,
                     tensorboard_log=log_dir,
                     verbose=1)
-        # model = PPO("MlpPolicy",
-        #             env,
-        #             learning_rate=0.005,
-        #             n_steps=64,
-        #             tensorboard_log=log_dir,
-        #             verbose=1)
+        model = PPO("MlpPolicy",
+                    env,
+                    # learning_rate=0.005,
+                    # n_steps=64,
+                    tensorboard_log=log_dir,
+                    verbose=1)
 
-    model.learn(total_timesteps=int(100e3),
+    model.learn(total_timesteps=int(500e3),
                 tb_log_name='training', callback=callback)
     # Let's save the model
     path = "".join([log_dir, "dqn_link_2_1_sdwsn"])
@@ -83,7 +87,7 @@ def train(env, log_dir, callback, model_path=None):
 
 
 def evaluation(env, model_path, controller):
-    model = DQN.load(model_path, env=env)
+    model = PPO.load(model_path, env=env)
 
     # Test the trained agent
     len_avg = 0

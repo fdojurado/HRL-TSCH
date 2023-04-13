@@ -13,7 +13,7 @@
     "tsch": {
         "scheduler": "Random Scheduler",
         "max_channel": 2,
-        "max_slotframe": 8,
+        "max_slotframe": 17,
         "slot_duration": 10
     },
     "routing": {

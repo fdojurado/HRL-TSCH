@@ -153,7 +153,6 @@ class RemoveLinkEnv(gym.Env):
         if ((src.tsch_links_to_destination(dst.id) < 2)
                 and (not done)):
             done = True
-        reward += 1
         return obs, reward, done, info
 
     def get_obs(self):
