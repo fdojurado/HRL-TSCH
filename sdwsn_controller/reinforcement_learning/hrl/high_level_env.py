@@ -22,7 +22,7 @@ import os
 import random
 from functools import reduce
 
-from stable_baselines3 import DQN
+from stable_baselines3 import PPO
 from sdwsn_controller.tsch.schedule import cell_type
 from sdwsn_controller.tsch.random_scheduler import RandomScheduler
 from sdwsn_controller.routing.shortest_path import ShortestPath
@@ -39,10 +39,10 @@ ROUTING_PROTOCOLS = {
 SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 PRE_TRAINED_MODELS_PATH = os.path.normpath(
     os.path.join(SELF_PATH, "pre_trained"))
-PRE_TRAINED_ADD_LINK_MODELS_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "add_link"))
-PRE_TRAINED_RM_LINK_MODELS_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "remove_link"))
+ADD_LINK_MODEL_PATH = os.path.normpath(
+    os.path.join(PRE_TRAINED_MODELS_PATH, "sf_17", "add_link", "add.zip"))
+RM_LINK_MODEL_PATH = os.path.normpath(
+    os.path.join(PRE_TRAINED_MODELS_PATH, "sf_17", "remove_link", "remove.zip"))
 
 action_types = types.SimpleNamespace()
 action_types.ADD_LINK = 0
@@ -101,57 +101,35 @@ class HighLevelEnv(gym.Env):
         self.nodes_prime_assignments, self.nodes_min, self.nodes_max = \
             common.nodes_prime_assignments(self.number_sensors)
         print(f"nodes_prime_assignments: {self.nodes_prime_assignments}")
-        # Get all add-link pre-trained models
-        add_link_models = os.listdir(PRE_TRAINED_ADD_LINK_MODELS_PATH)
-        add_link_models = [f for f in add_link_models if os.path.isfile(
-            os.path.join(PRE_TRAINED_ADD_LINK_MODELS_PATH, f))]
-        self.add_link_models_dict = {(int(name.split('_')[0]), int(name.split('_')[1].split('.')[0])):
-                                     os.path.join(
-                                         PRE_TRAINED_ADD_LINK_MODELS_PATH, name)
-                                     for name in add_link_models}
-        # print(f"add_link_models_dict: {self.add_link_models_dict}")
-        # Get all remove-link pre-trained models
-        remove_link_models = os.listdir(PRE_TRAINED_RM_LINK_MODELS_PATH)
-        remove_link_models = [f for f in remove_link_models if os.path.isfile(
-            os.path.join(PRE_TRAINED_RM_LINK_MODELS_PATH, f))]
-        self.remove_link_models_dict = {(int(name.split('_')[0]), int(name.split('_')[1].split('.')[0])):
-                                        os.path.join(
-                                            PRE_TRAINED_RM_LINK_MODELS_PATH, name)
-                                        for name in remove_link_models}
         # print(f"remove_link_models_dict: {self.remove_link_models_dict}")
         # Define the actions
         self.actions_dict = {}
         # Generate all possible pairs of positive integers a and b
-        pairs = []
-        for a in range(0, self.number_sensors+1):
-            for b in range(0, self.number_sensors+1):
-                if a > 0 and b > 0 and a != b:
-                    pairs.append((a, b))
+        pairs = [(2, 1), (3, 2), (3, 1), (4, 3)]
+        print(f"pairs: {pairs}")
         # Generate all possible actions
         counter = 0
         for action in list(action_types.__dict__.values()):
             for pair in pairs:
                 env = None
-                if (action == action_types.ADD_LINK and
-                        self.add_link_models_dict.get(pair) is not None):
+                if (action == action_types.ADD_LINK):
                     env = AddLinkEnv(controller=self.controller,
                                      network=self.network,
                                      max_ch=self.max_ch,
                                      max_sf=self.max_sf,
                                      link_src=pair[0],
                                      link_dst=pair[1])
-                    model = DQN.load(
-                        self.add_link_models_dict.get(pair), custom_objects={'action_space': env.action_space})
-                if (action == action_types.RM_LINK and
-                        self.remove_link_models_dict.get(pair) is not None):
+                    model = PPO.load(
+                        ADD_LINK_MODEL_PATH, custom_objects={'action_space': env.action_space})
+                if (action == action_types.RM_LINK):
                     env = RemoveLinkEnv(controller=self.controller,
                                         network=self.network,
                                         max_ch=self.max_ch,
                                         max_sf=self.max_sf,
                                         link_src=pair[0],
                                         link_dst=pair[1])
-                    model = DQN.load(
-                        self.remove_link_models_dict.get(pair), custom_objects={'action_space': env.action_space})
+                    model = PPO.load(
+                        RM_LINK_MODEL_PATH, custom_objects={'action_space': env.action_space})
                 if env is not None:
                     self.actions_dict[counter] = Link(action=action,
                                                       src=pair[0], dst=pair[1],
