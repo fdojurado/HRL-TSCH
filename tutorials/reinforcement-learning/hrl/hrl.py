@@ -70,8 +70,8 @@ def train(env, log_dir, callback, model_path=None):
                     verbose=1)
         model = PPO("MlpPolicy",
                     env,
-                    # learning_rate=0.005,
-                    # n_steps=64,
+                    learning_rate=0.005,
+                    n_steps=64,
                     tensorboard_log=log_dir,
                     verbose=1)
 
