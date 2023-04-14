@@ -38,20 +38,20 @@ from stable_baselines3.common.monitor import Monitor
 
 TRAIN = 1
 # CONFIG_FILE = "hrl.json"
-TRAINED_MODEL = None
+# TRAINED_MODEL = None
 # get the path of this example
 SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 # Config file
 CONFIG_FILE = os.path.normpath(os.path.join(
     SELF_PATH, "hrl.json"))
 # get path of the pre_trained models
-# REPO_PATH = os.path.dirname(os.path.dirname(os.path.dirname(SELF_PATH)))
-# PRE_TRAINED_PATH = os.path.normpath(os.path.join(
-#     REPO_PATH, "sdwsn_controller", "reinforcement_learning", "hrl", "pre_trained"))
+REPO_PATH = os.path.dirname(os.path.dirname(os.path.dirname(SELF_PATH)))
+PRE_TRAINED_PATH = os.path.normpath(os.path.join(
+    REPO_PATH, "sdwsn_controller", "reinforcement_learning", "hrl", "pre_trained"))
 # TRAINED_MODEL = os.path.normpath(os.path.join(
 #     SELF_PATH, "trained_model_2_1_two", "best_model.zip"))
-# TRAINED_MODEL = os.path.normpath(os.path.join(
-#     PRE_TRAINED_PATH, "sf_17", "add_link", "2_1.zip"))
+TRAINED_MODEL = os.path.normpath(os.path.join(
+    PRE_TRAINED_PATH, "sf_17", "remove_link", "new_env", "remove.zip"))
 
 
 def train(env, log_dir, callback, model_path=None):

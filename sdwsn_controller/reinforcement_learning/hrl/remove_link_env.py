@@ -15,6 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import gym
+import types
 from gym import spaces
 import numpy as np
 import math
@@ -32,6 +33,14 @@ ROUTING_PROTOCOLS = {
     "ShortestPath":  ShortestPath,
     "MST": MinimumSpanningTree
 }
+
+user_requirements = types.SimpleNamespace()
+user_requirements.BALANCED = (0.4, 0.3, 0.3)
+user_requirements.ENERGY = (0.8, 0.1, 0.1)
+user_requirements.DELAY = (0.1, 0.8, 0.1)
+user_requirements.RELIABILITY = (0.1, 0.1, 0.8)
+user_requirements.ALL = [user_requirements.BALANCED, user_requirements.ENERGY,
+                         user_requirements.DELAY, user_requirements.RELIABILITY]
 
 
 class Slot:
@@ -97,8 +106,13 @@ class RemoveLinkEnv(gym.Env):
         # These are the total of combinations of links, ch, ts
         n_actions = len(self.actions_dict)
         self.action_space = spaces.Discrete(n_actions)
-        # # of TSCH slots + routing
-        self.n_observations = self.max_ch * self.max_sf * 3
+        # Observation space: routing matrix (No. of sensors x No. of sensors),
+        # TSCH schedule (max_ch x max_sf),
+        # user requirements (alpha, beta, gamma),
+        # normalized power consumption, normalized delay, and
+        # normalized reliability
+        self.n_observations = self.max_ch * self.max_sf * 3 + \
+            (self.number_sensors+1)*(self.number_sensors+1) + 6
         self.observation_space = spaces.Box(low=0, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
@@ -119,34 +133,36 @@ class RemoveLinkEnv(gym.Env):
         # if not self.network.routes_link_exist(src=src, dst=dst):
         #     return None, -1, True, {}
         # Match action with the action space
-        try:
-            # we terminate the episode if the link is not in the TSCH scheduler
-            #  or the destination doesn't match
-            coordinates = src.tsch_link_at(ch=ch, ts=ts)
-            if (coordinates is None):
-                # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
-                #         it does not exist in {src.id}")
-                reward -= 1
-                done = True
-                raise Exception("cannot remove link")
-            reward += 1
-            if coordinates.dst_id != dst.id:
-                # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
-                #         dst {dst.id} doest not exist in {src.id}")
-                reward -= 1
-                done = True
-                raise Exception("cannot remove link")
-            reward += 1
-            # Remove Tx slot
-            src.tsch_remove_link(ch=ch, ts=ts)
-            # Remove Rx slot
-            dst.tsch_remove_link(ch=ch, ts=ts)
-        except Exception as e:
-            pass
+        # we terminate the episode if the link is not in the TSCH scheduler
+        #  or the destination doesn't match
+        coordinates = src.tsch_link_at(ch=ch, ts=ts)
+        if (coordinates is None):
+            # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
+            #         it does not exist in {src.id}")
+            reward -= 1
+            obs, _ = self.get_obs()
+            return obs, reward, True, {}
+        reward += 1
+        if coordinates.dst_id != dst.id:
+            # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
+            #         dst {dst.id} doest not exist in {src.id}")
+            reward -= 1
+            obs, _ = self.get_obs()
+            return obs, reward, True, {}
+        reward += 1
+        # Remove Tx slot
+        src.tsch_remove_link(ch=ch, ts=ts)
+        # Remove Rx slot
+        dst.tsch_remove_link(ch=ch, ts=ts)
         # All good, we can now run the simulation
-        # The observations is an array of the current TSCH schedule,
-        # user requirements, and power, delay and pdr normalized.
-        obs = self.get_obs()
+        # Send the entire TSCH schedule
+        self.controller.send_tsch_schedules()
+        # Wait for the network to settle
+        self.controller.wait()
+        # Get the new observations
+        obs, new_reward = self.get_obs()
+        # We add the reward from the observations
+        reward += new_reward
         info = {}
         # We end the episode if there is only one more slot
         # to dst in the TSCH schedule
@@ -161,7 +177,18 @@ class RemoveLinkEnv(gym.Env):
                                   min_value=self.nodes_min, max_value=self.nodes_max,
                                   nodes_prime_assignments=self.nodes_prime_assignments,
                                   link=self.link)
-        return obs
+        # Get user requirements
+        user_req_obs = np.array(self.controller.user_requirements).flatten()
+        # print(f"user_req_obs: {user_req_obs}")
+        obs = np.append(obs, user_req_obs)
+        # Get metrics
+        # We now save the observations with reward None
+        metrics = common.get_reward(controller=self.controller)
+        # print(f"metrics: {metrics}")
+        obs = np.append(obs, metrics['power_normalized'])
+        obs = np.append(obs, metrics['delay_normalized'])
+        obs = np.append(obs, metrics['pdr_mean'])
+        return obs, metrics['reward']
 
     def reset(self):
         # print("resetting environment")
@@ -173,6 +200,7 @@ class RemoveLinkEnv(gym.Env):
         # Reset the state of the environment to an initial state
         self.controller.router = routing_protocol_class(self.network)
         if not self.env_running:
+            self.env_running = True
             self.controller.reset()
             self.controller.wait()
         # We get the network links, useful when calculating the routing
@@ -184,23 +212,17 @@ class RemoveLinkEnv(gym.Env):
         self.controller.compute_tsch_schedule(
             self.paths, self.max_sf, link=self.link, num_links=5)
         # self.network.tsch_print()
-        if not self.env_running:
-            self.env_running = True
-            # We now set and save the user requirements
-            balanced = (0.4, 0.3, 0.3)
-            energy = (0.8, 0.1, 0.1)
-            delay = (0.1, 0.8, 0.1)
-            reliability = (0.1, 0.1, 0.8)
-            user_req = [balanced, energy, delay, reliability]
-            select_user_req = random.choice(user_req)
-            self.controller.user_requirements = select_user_req
-            # Send the entire routes
-            self.controller.send_routes()
-            # Send the entire TSCH schedule
-            self.controller.send_tsch_schedules()
-            # Wait for the network to settle
-            self.controller.wait()
-        obs = self.get_obs()
+        # We now set and save the user requirements
+        self.controller.user_requirements = random.choice(
+            user_requirements.ALL)
+        # Send the entire routes
+        self.controller.send_routes()
+        # Send the entire TSCH schedule
+        self.controller.send_tsch_schedules()
+        # Wait for the network to settle
+        self.controller.wait()
+        # Get the observations
+        obs, _ = self.get_obs()
         return obs
 
     def render(self, mode='console'):
