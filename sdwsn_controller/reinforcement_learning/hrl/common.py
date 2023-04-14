@@ -173,6 +173,10 @@ def get_obs_link(network: object, max_ch: int, max_sf: int,
         network=network, max_ch=max_ch, max_sf=max_sf)
     obs = np.append(obs, tsch_schedules_array)
     # print(f"observation append 2: {obs}")
+    # Get route obs
+    route_obs = get_route_obs(network=network,
+                              number_sensors=len(nodes_prime_assignments))
+    obs = np.append(obs, route_obs)
     return obs
 
 

@@ -40,7 +40,7 @@ TRAIN = 1
 CONFIG_FILE = "hrl.json"
 TRAINED_MODEL = None
 # get the path of this example
-# SELF_PATH = os.path.dirname(os.path.abspath(__file__))
+SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 # get path of the pre_trained models
 # REPO_PATH = os.path.dirname(os.path.dirname(os.path.dirname(SELF_PATH)))
 # PRE_TRAINED_PATH = os.path.normpath(os.path.join(
@@ -136,11 +136,14 @@ def main():
 
     logger.addHandler(stream_handler)
     # ----------------- RL environment, setup --------------------
+    # Directory to save logs and trained model
+    monitor_log_dir = os.path.normpath(os.path.join(
+        SELF_PATH, "trained_model"))
     # Monitor the environment
     log_dir = './tensorlog/'
     os.makedirs(log_dir, exist_ok=True)
     # Monitor the environment
-    monitor_log_dir = './trained_model_2_1_two/'
+    # monitor_log_dir = './trained_model_2_1_two/'
     os.makedirs(monitor_log_dir, exist_ok=True)
     # -------------------- setup controller ---------------------
     config = SDWSNControllerConfig.from_json_file(CONFIG_FILE)
