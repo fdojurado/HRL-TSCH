@@ -49,9 +49,9 @@ REPO_PATH = os.path.dirname(os.path.dirname(os.path.dirname(SELF_PATH)))
 PRE_TRAINED_PATH = os.path.normpath(os.path.join(
     REPO_PATH, "sdwsn_controller", "reinforcement_learning", "hrl", "pre_trained"))
 # TRAINED_MODEL = os.path.normpath(os.path.join(
-#     SELF_PATH, "trained_model_2_1_two", "best_model.zip"))
+#     SELF_PATH, "trained_model", "best_model.zip"))
 TRAINED_MODEL = os.path.normpath(os.path.join(
-    PRE_TRAINED_PATH, "sf_17", "remove_link", "new_env", "remove.zip"))
+    PRE_TRAINED_PATH, "sf_17", "add_link", "new_env", "add.zip"))
 
 
 def train(env, log_dir, callback, model_path=None):
