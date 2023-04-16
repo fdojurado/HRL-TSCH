@@ -72,6 +72,7 @@ class AddLinkEnv(gym.Env):
             **kwargs
     ) -> None:
         super(AddLinkEnv, self).__init__()
+        self.run_in_cooja = kwargs.get('run_in_cooja')
         # Set the link to assign the best action
         self.link = tuple((link_src, link_dst))
         # Variable to control the environment initialization
@@ -157,15 +158,18 @@ class AddLinkEnv(gym.Env):
             obs, _ = self.get_obs()
             return obs, reward, True, {}
         reward += 1
-        # All good, we can now run the simulation
-        # Send the entire TSCH schedule
-        self.controller.send_tsch_schedules()
-        # Wait for the network to settle
-        self.controller.wait()
-        # Get the new observations
-        obs, new_reward = self.get_obs()
-        # We add the reward from the observations
-        reward += new_reward
+        if self.run_in_cooja:
+            # All good, we can now run the simulation
+            # Send the entire TSCH schedule
+            self.controller.send_tsch_schedules()
+            # Wait for the network to settle
+            self.controller.wait()
+            # Get the new observations
+            obs, new_reward = self.get_obs()
+            # We add the reward from the observations
+            reward += new_reward
+        else:
+            obs, _ = self.get_obs()
         info = {}
         # We end the episode if there are not more available timeslots
         ts_avail = common.get_timeslots_available(
@@ -188,12 +192,17 @@ class AddLinkEnv(gym.Env):
         obs = np.append(obs, user_req_obs)
         # Get metrics
         # We now save the observations with reward None
-        metrics = common.get_reward(controller=self.controller)
-        # print(f"metrics: {metrics}")
-        obs = np.append(obs, metrics['power_normalized'])
-        obs = np.append(obs, metrics['delay_normalized'])
-        obs = np.append(obs, metrics['pdr_mean'])
-        return obs, metrics['reward']
+        if self.run_in_cooja:
+            metrics = common.get_reward(controller=self.controller)
+            # print(f"metrics: {metrics}")
+            obs = np.append(obs, metrics['power_normalized'])
+            obs = np.append(obs, metrics['delay_normalized'])
+            obs = np.append(obs, metrics['pdr_mean'])
+            return obs, metrics['reward']
+        obs = np.append(obs, 0)
+        obs = np.append(obs, 0)
+        obs = np.append(obs, 0)
+        return obs, 1
 
     def reset(self):
         # print("resetting environment")
@@ -217,16 +226,18 @@ class AddLinkEnv(gym.Env):
         self.controller.compute_tsch_schedule(
             self.paths, self.max_sf, num_links=3)
         # self.network.tsch_print()
-        # We now set and save the user requirements
-        self.controller.user_requirements = random.choice(
-            user_requirements.ALL)
-        # Send the entire routes
-        self.controller.send_routes()
-        # Send the entire TSCH schedule
-        self.controller.send_tsch_schedules()
-        # Wait for the network to settle
-        self.controller.wait()
-        # Get the observations
+        if self.run_in_cooja:
+            self.controller.user_requirements = random.choice(
+                user_requirements.ALL)
+            # Send the entire routes
+            self.controller.send_routes()
+            # Send the entire TSCH schedule
+            self.controller.send_tsch_schedules()
+            # Wait for the network to settle
+            self.controller.wait()
+            # Get the observations
+            obs, _ = self.get_obs()
+            return obs
         obs, _ = self.get_obs()
         return obs
 

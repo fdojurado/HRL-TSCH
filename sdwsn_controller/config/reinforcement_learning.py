@@ -19,11 +19,13 @@
 DEFAULT_REWARD_PROCESSOR = "EmulatedRewardProcessing"
 DEFAULT_MAX_EPISODE_STEPS = 100
 DEFAULT_ENV = "slotframeEnv"
+DEFAULT_RUN_IN_COOJA = False
 
 # Keys in the JSON configuration file
 REWARD_PROCESSOR = "reward_processor"
 MAX_EPISODE_STEPS = "max_episode_steps"
 ENV = "env"
+RUN_IN_COOJA = "run_in_cooja"
 LINK_SRC = "link_src"
 LINK_DST = "link_dst"
 
@@ -42,6 +44,7 @@ class REINFORCEMENTLEARNINGConfig:
     def __init__(self, reward_processor=None,
                  max_episode_steps=None,
                  env=None,
+                 run_in_cooja=None,
                  link_src=None,
                  link_dst=None):
         """Initialize a :class:`.MQTTAuthConfig` object.
@@ -57,6 +60,7 @@ class REINFORCEMENTLEARNINGConfig:
         self.reward_processor = reward_processor
         self.max_episode_steps = max_episode_steps
         self.env = env
+        self.run_in_cooja = run_in_cooja
         self.link_src = link_src
         self.link_dst = link_dst
 
@@ -91,6 +95,7 @@ class REINFORCEMENTLEARNINGConfig:
             max_episode_steps=json_object.get(
                 MAX_EPISODE_STEPS, DEFAULT_MAX_EPISODE_STEPS),
             env=json_object.get(ENV, DEFAULT_ENV),
+            run_in_cooja=json_object.get(RUN_IN_COOJA, DEFAULT_RUN_IN_COOJA),
             link_src=json_object.get(LINK_SRC),
             link_dst=json_object.get(LINK_DST)
         )
