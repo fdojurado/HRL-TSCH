@@ -72,6 +72,7 @@ class HighLevelEnv(gym.Env):
             **kwargs
     ) -> None:
         super(HighLevelEnv, self).__init__()
+        self.run_in_cooja = kwargs.get('run_in_cooja')
         # Variable to control the environment initialization
         self.env_running = False
         # We need to define explicitly the number of sensor nodes
@@ -103,7 +104,7 @@ class HighLevelEnv(gym.Env):
                                      max_sf=self.max_sf,
                                      link_src=pair[0],
                                      link_dst=pair[1],
-                                     run_in_cooja=True)
+                                     run_in_cooja=self.run_in_cooja)
                     model = PPO.load(
                         ADD_LINK_MODEL_PATH, custom_objects={'action_space': env.action_space})
                 if (action == action_types.RM_LINK):
@@ -113,7 +114,7 @@ class HighLevelEnv(gym.Env):
                                         max_sf=self.max_sf,
                                         link_src=pair[0],
                                         link_dst=pair[1],
-                                        run_in_cooja=True)
+                                        run_in_cooja=self.run_in_cooja)
                     model = PPO.load(
                         RM_LINK_MODEL_PATH, custom_objects={'action_space': env.action_space})
                 if env is not None:
@@ -153,16 +154,16 @@ class HighLevelEnv(gym.Env):
         env = self.actions_dict[action].env
         # Get the action model
         model = self.actions_dict[action].model
-        print(
-            f"action #: {action} action type: {action_type} src: {src} dst: {dst}")
+        # print(
+        #     f"action #: {action} action type: {action_type} src: {src} dst: {dst}")
         match action_type:
             case action_types.ADD_LINK:
                 # Check if the link exist in the routing table,
                 # otherwise we penalize
                 if not self.network.routes_link_exist(src=src_node,
                                                       dst=dst_node):
-                    print(
-                        f"link {src} -> {dst} does not exist in routing table")
+                    # print(
+                    #     f"link {src} -> {dst} does not exist in routing table")
                     return None, -1, True, {}
                 reward += 1
                 # Before adding the link, we make sure that there exists
@@ -170,43 +171,44 @@ class HighLevelEnv(gym.Env):
                 ts_avail = common.get_timeslots_available(
                     src=src_node, dst=dst_node, max_sf=self.max_sf)
                 if (not np.any(ts_avail)):
-                    print(
-                        f"link {src} -> {dst} does not have available timeslots")
+                    # print(
+                    #     f"link {src} -> {dst} does not have available timeslots")
                     return None, -1, True, {}
                 reward += 1
-                print(f"adding link {src} -> {dst}")
-                self.controller.network.tsch_print()
+                # print(f"adding link {src} -> {dst}")
+                # self.controller.network.tsch_print()
                 obs, _ = env.get_obs()
                 # print(f"obs: {obs}, len: {obs.size}")
                 action, _ = model.predict(obs, deterministic=True)
-                print(f"Action: {action}")
+                # print(f"Action: {action}")
                 action_obs, action_reward, action_done, action_info = env.step(
                     int(action))
-                print(
-                    f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+                # print(
+                #     f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
             case action_types.RM_LINK:
-                self.controller.network.tsch_print()
+                # self.controller.network.tsch_print()
                 # Before removing the link, we make sure that there exists
                 # at least two available timeslots in schedule of src and dst
                 if src_node.tsch_links_to_destination(dst_node.id) < 2:
-                    print(
-                        f"link {src} -> {dst} does not have at least two available timeslots")
+                    # print(
+                    #     f"link {src} -> {dst} does not have at least two available timeslots")
                     return None, -1, True, {}
                 reward += 2
-                print(f"removing link {src} -> {dst}")
+                # print(f"removing link {src} -> {dst}")
                 obs, _ = env.get_obs()
                 # print(f"obs: {obs}, len: {obs.size}")
                 action, _ = model.predict(obs, deterministic=True)
-                print(f"Action: {action}")
+                # print(f"Action: {action}")
                 action_obs, action_reward, action_done, action_info = env.step(
                     int(action))
-                print(
-                    f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+                # print(
+                #     f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
         # Get the new observations
         new_obs, _ = self.get_obs()
         # print(f" new reward: {reward_obs}, action reward: {action_reward}")
-        print(f"new_obs: {new_obs}, len: {new_obs.size}")
         reward += action_reward
+        # print(
+        #     f"obs: {new_obs}, len: {new_obs.size}, reward: {reward}, info: {action_info}, done: {action_done}")
         return new_obs, reward, False, action_info
 
     def get_obs(self):
@@ -236,10 +238,10 @@ class HighLevelEnv(gym.Env):
         return obs, metrics['reward']
 
     def reset(self):
-        print("resetting environment")
+        # print("resetting environment")
         # Select the routing protocol to run
         select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
-        print(f"selected routing protocol: {select_routing_protocol}")
+        # print(f"selected routing protocol: {select_routing_protocol}")
         # Set the routing protocol
         routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
         # Reset the state of the environment to an initial state
@@ -258,18 +260,20 @@ class HighLevelEnv(gym.Env):
             self.paths, self.max_sf, num_links=3)
         # self.network.tsch_print()
         # We now set and save the user requirements
-        self.controller.user_requirements = random.choice(
-            common.user_requirements.ALL)
-        # Send the entire routes
-        self.controller.send_routes()
-        # Send the entire TSCH schedule
-        self.controller.send_tsch_schedules()
-        # Wait for the network to settle
-        self.controller.wait()
-        # Get the observations
-        print("getting observations")
+        if self.run_in_cooja:
+            # We now set and save the user requirements
+            self.controller.user_requirements = random.choice(
+                common.user_requirements.ALL)
+            # Send the entire routes
+            self.controller.send_routes()
+            # Send the entire TSCH schedule
+            self.controller.send_tsch_schedules()
+            # Wait for the network to settle
+            self.controller.wait()
+            # Get the observations
+            obs, _ = self.get_obs()
+            return obs
         obs, _ = self.get_obs()
-        print(f"obs: {obs}, len: {obs.size}")
         return obs
 
     def render(self, mode='console'):
