@@ -14,13 +14,47 @@
 
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-
+import types
 import math
 from typing import Dict, Tuple
 
 import numpy as np
-from functools import reduce
 from sdwsn_controller.node.node import Node
+from sdwsn_controller.routing.shortest_path import ShortestPath
+from sdwsn_controller.routing.mst import MinimumSpanningTree
+
+ROUTING_PROTOCOLS = {
+    "ShortestPath":  ShortestPath,
+    "MST": MinimumSpanningTree
+}
+
+user_requirements = types.SimpleNamespace()
+user_requirements.BALANCED = (0.4, 0.3, 0.3)
+user_requirements.ENERGY = (0.8, 0.1, 0.1)
+user_requirements.DELAY = (0.1, 0.8, 0.1)
+user_requirements.RELIABILITY = (0.1, 0.1, 0.8)
+user_requirements.ALL = [user_requirements.BALANCED, user_requirements.ENERGY,
+                         user_requirements.DELAY, user_requirements.RELIABILITY]
+
+
+class Slot:
+    def __init__(
+            self,
+            ch: int,
+            ts: int
+    ) -> None:
+        """
+        Initialize a slot.
+        Args:
+            ch (int): The slot channel.
+            ts (int): The slot timeslot.
+        """
+        # assert isinstance(action, int)
+        assert isinstance(ch, int)
+        assert isinstance(ts, int)
+        # self.action = action
+        self.ch = ch
+        self.ts = ts
 
 
 def normalize(x: float, max_val: float, min_val: float) -> float:

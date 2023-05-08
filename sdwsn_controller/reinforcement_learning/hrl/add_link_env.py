@@ -15,48 +15,13 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import gym
-import types
 from gym import spaces
 import numpy as np
-import math
 import random
-from functools import reduce
 
 
 from sdwsn_controller.tsch.schedule import cell_type
-from sdwsn_controller.tsch.random_scheduler import RandomScheduler
-from sdwsn_controller.routing.shortest_path import ShortestPath
-from sdwsn_controller.routing.mst import MinimumSpanningTree
 from sdwsn_controller.reinforcement_learning.hrl import common
-
-ROUTING_PROTOCOLS = {
-    "ShortestPath":  ShortestPath,
-    "MST": MinimumSpanningTree
-}
-
-user_requirements = types.SimpleNamespace()
-user_requirements.BALANCED = (0.4, 0.3, 0.3)
-user_requirements.ENERGY = (0.8, 0.1, 0.1)
-user_requirements.DELAY = (0.1, 0.8, 0.1)
-user_requirements.RELIABILITY = (0.1, 0.1, 0.8)
-user_requirements.ALL = [user_requirements.BALANCED, user_requirements.ENERGY,
-                         user_requirements.DELAY, user_requirements.RELIABILITY]
-
-
-class Slot:
-    def __init__(
-            self,
-            # 0 add, 1 remove
-            # action: int,
-            ch: int,
-            ts: int
-    ) -> None:
-        # assert isinstance(action, int)
-        assert isinstance(ch, int)
-        assert isinstance(ts, int)
-        # self.action = action
-        self.ch = ch
-        self.ts = ts
 
 
 class AddLinkEnv(gym.Env):
@@ -97,7 +62,7 @@ class AddLinkEnv(gym.Env):
         # for action in range(2):
         for ch in range(self.max_ch):
             for ts in range(self.max_sf):
-                self.actions_dict[count] = Slot(ch, ts)
+                self.actions_dict[count] = common.Slot(ch, ts)
                 count += 1
         # Do nothing action
         # self.actions_dict[count] = Slot(2, 0, 0)
@@ -207,10 +172,10 @@ class AddLinkEnv(gym.Env):
     def reset(self):
         # print("resetting environment")
         # Select the routing protocol to run
-        select_routing_protocol = random.choice(list(ROUTING_PROTOCOLS))
+        select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
         # print(f"selected routing protocol: {select_routing_protocol}")
         # Set the routing protocol
-        routing_protocol_class = ROUTING_PROTOCOLS[select_routing_protocol]
+        routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
         # Reset the state of the environment to an initial state
         self.controller.router = routing_protocol_class(self.network)
         if not self.env_running:
@@ -228,7 +193,7 @@ class AddLinkEnv(gym.Env):
         # self.network.tsch_print()
         if self.run_in_cooja:
             self.controller.user_requirements = random.choice(
-                user_requirements.ALL)
+                common.user_requirements.ALL)
             # Send the entire routes
             self.controller.send_routes()
             # Send the entire TSCH schedule

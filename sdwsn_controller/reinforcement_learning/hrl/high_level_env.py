@@ -20,41 +20,25 @@ import numpy as np
 import types
 import os
 import random
-from functools import reduce
 
 from stable_baselines3 import PPO
-from sdwsn_controller.tsch.schedule import cell_type
-from sdwsn_controller.tsch.random_scheduler import RandomScheduler
-from sdwsn_controller.routing.shortest_path import ShortestPath
-from sdwsn_controller.routing.mst import MinimumSpanningTree
+
 from sdwsn_controller.reinforcement_learning.hrl import common
 from sdwsn_controller.reinforcement_learning.hrl.add_link_env import AddLinkEnv
 from sdwsn_controller.reinforcement_learning.hrl.remove_link_env import RemoveLinkEnv
 
-ROUTING_PROTOCOLS = {
-    "ShortestPath":  ShortestPath,
-    "MST": MinimumSpanningTree
-}
 
 SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 PRE_TRAINED_MODELS_PATH = os.path.normpath(
     os.path.join(SELF_PATH, "pre_trained"))
 ADD_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "sf_17", "add_link", "add.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "sf_17", "add_link", "new_env", "add.zip"))
 RM_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "sf_17", "remove_link", "remove.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "sf_17", "remove_link", "new_env", "remove.zip"))
 
 action_types = types.SimpleNamespace()
 action_types.ADD_LINK = 0
 action_types.RM_LINK = 1
-
-user_requirements = types.SimpleNamespace()
-user_requirements.BALANCED = (0.4, 0.3, 0.3)
-user_requirements.ENERGY = (0.8, 0.1, 0.1)
-user_requirements.DELAY = (0.1, 0.8, 0.1)
-user_requirements.RELIABILITY = (0.1, 0.1, 0.8)
-user_requirements.ALL = [user_requirements.BALANCED, user_requirements.ENERGY,
-                         user_requirements.DELAY, user_requirements.RELIABILITY]
 
 
 class Link:
@@ -118,7 +102,8 @@ class HighLevelEnv(gym.Env):
                                      max_ch=self.max_ch,
                                      max_sf=self.max_sf,
                                      link_src=pair[0],
-                                     link_dst=pair[1])
+                                     link_dst=pair[1],
+                                     run_in_cooja=True)
                     model = PPO.load(
                         ADD_LINK_MODEL_PATH, custom_objects={'action_space': env.action_space})
                 if (action == action_types.RM_LINK):
@@ -127,7 +112,8 @@ class HighLevelEnv(gym.Env):
                                         max_ch=self.max_ch,
                                         max_sf=self.max_sf,
                                         link_src=pair[0],
-                                        link_dst=pair[1])
+                                        link_dst=pair[1],
+                                        run_in_cooja=True)
                     model = PPO.load(
                         RM_LINK_MODEL_PATH, custom_objects={'action_space': env.action_space})
                 if env is not None:
@@ -190,7 +176,9 @@ class HighLevelEnv(gym.Env):
                 reward += 1
                 print(f"adding link {src} -> {dst}")
                 self.controller.network.tsch_print()
-                action, _ = model.predict(env.get_obs(), deterministic=True)
+                obs, _ = env.get_obs()
+                # print(f"obs: {obs}, len: {obs.size}")
+                action, _ = model.predict(obs, deterministic=True)
                 print(f"Action: {action}")
                 action_obs, action_reward, action_done, action_info = env.step(
                     int(action))
@@ -206,20 +194,20 @@ class HighLevelEnv(gym.Env):
                     return None, -1, True, {}
                 reward += 2
                 print(f"removing link {src} -> {dst}")
-                action, _ = model.predict(env.get_obs(), deterministic=True)
+                obs, _ = env.get_obs()
+                # print(f"obs: {obs}, len: {obs.size}")
+                action, _ = model.predict(obs, deterministic=True)
                 print(f"Action: {action}")
                 action_obs, action_reward, action_done, action_info = env.step(
                     int(action))
                 print(
                     f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
-        # Send the entire TSCH schedule
-        self.controller.send_tsch_schedules()
-        # Wait for the network to settle
-        self.controller.wait()
         # Get the new observations
-        new_obs, new_reward = self.get_obs()
-        reward += new_reward
-        return new_obs, reward, done, {}
+        new_obs, _ = self.get_obs()
+        # print(f" new reward: {reward_obs}, action reward: {action_reward}")
+        print(f"new_obs: {new_obs}, len: {new_obs.size}")
+        reward += action_reward
+        return new_obs, reward, False, action_info
 
     def get_obs(self):
         # Get routing matrix
@@ -229,19 +217,19 @@ class HighLevelEnv(gym.Env):
                                              min_value=self.nodes_min,
                                              max_value=self.nodes_max,
                                              nodes_prime_assignments=self.nodes_prime_assignments)
-        print(f"routing_obs: {nodes_obs}")
+        # print(f"routing_obs: {nodes_obs}")
         # Append the overall TSCH schedule occupation
         tsch_obs = common.get_tsch_schedules(
             network=self.network, max_ch=self.max_ch, max_sf=self.max_sf)
         obs = np.append(nodes_obs, tsch_obs)
         # Get user requirements
         user_req_obs = np.array(self.controller.user_requirements).flatten()
-        print(f"user_req_obs: {user_req_obs}")
+        # print(f"user_req_obs: {user_req_obs}")
         obs = np.append(obs, user_req_obs)
         # Get metrics
         # We now save the observations with reward None
         metrics = common.get_reward(controller=self.controller)
-        print(f"metrics: {metrics}")
+        # print(f"metrics: {metrics}")
         obs = np.append(obs, metrics['power_normalized'])
         obs = np.append(obs, metrics['delay_normalized'])
         obs = np.append(obs, metrics['pdr_mean'])
@@ -250,10 +238,10 @@ class HighLevelEnv(gym.Env):
     def reset(self):
         print("resetting environment")
         # Select the routing protocol to run
-        select_routing_protocol = random.choice(list(ROUTING_PROTOCOLS))
+        select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
         print(f"selected routing protocol: {select_routing_protocol}")
         # Set the routing protocol
-        routing_protocol_class = ROUTING_PROTOCOLS[select_routing_protocol]
+        routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
         # Reset the state of the environment to an initial state
         self.controller.router = routing_protocol_class(self.network)
         if not self.env_running:
@@ -271,7 +259,7 @@ class HighLevelEnv(gym.Env):
         # self.network.tsch_print()
         # We now set and save the user requirements
         self.controller.user_requirements = random.choice(
-            user_requirements.ALL)
+            common.user_requirements.ALL)
         # Send the entire routes
         self.controller.send_routes()
         # Send the entire TSCH schedule
@@ -279,7 +267,9 @@ class HighLevelEnv(gym.Env):
         # Wait for the network to settle
         self.controller.wait()
         # Get the observations
+        print("getting observations")
         obs, _ = self.get_obs()
+        print(f"obs: {obs}, len: {obs.size}")
         return obs
 
     def render(self, mode='console'):
