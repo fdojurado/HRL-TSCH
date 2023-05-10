@@ -32,7 +32,7 @@ from rich.logging import RichHandler
 
 import logging.config
 
-from stable_baselines3 import DQN
+from stable_baselines3 import DQN, PPO
 from stable_baselines3.common.monitor import Monitor
 
 
