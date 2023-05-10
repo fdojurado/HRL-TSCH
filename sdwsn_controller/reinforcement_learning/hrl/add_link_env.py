@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import gymnasium as gym
-from gym import spaces
+from gymnasium import spaces
 import numpy as np
 import random
 from functools import reduce
