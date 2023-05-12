@@ -90,7 +90,8 @@ class HighLevelEnv(gym.Env):
         # Define the actions
         self.actions_dict = {}
         # Generate all possible pairs of positive integers a and b
-        pairs = [(2, 1), (3, 2), (3, 1), (4, 3)]
+        # pairs = [(2, 1), (3, 2), (3, 1), (4, 3)]
+        pairs = [(2, 1), (3, 1), (4, 3)]
         print(f"pairs: {pairs}")
         # Generate all possible actions
         counter = 0
@@ -135,7 +136,8 @@ class HighLevelEnv(gym.Env):
         # normalized reliability
         self.n_observations = (self.number_sensors+1) * \
             (self.number_sensors+1) + \
-            (self.max_ch * self.max_sf)*(self.number_sensors+1)+6
+            (self.max_ch * self.max_sf)+6
+        # (self.max_ch * self.max_sf)*(self.number_sensors+1)+6
         self.observation_space = spaces.Box(low=0, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
@@ -162,20 +164,24 @@ class HighLevelEnv(gym.Env):
                 # otherwise we penalize
                 if not self.network.routes_link_exist(src=src_node,
                                                       dst=dst_node):
-                    # print(
-                    #     f"link {src} -> {dst} does not exist in routing table")
-                    return None, -1, True, {}
+                    print(
+                        f"link {src} -> {dst} does not exist in routing table")
+                    reward -= 1
+                    obs, _ = self.get_obs()
+                    return obs, reward, True, {}
                 reward += 1
                 # Before adding the link, we make sure that there exists
                 # at least one available timeslot in schedule of src and dst
                 ts_avail = common.get_timeslots_available(
                     src=src_node, dst=dst_node, max_sf=self.max_sf)
                 if (not np.any(ts_avail)):
-                    # print(
-                    #     f"link {src} -> {dst} does not have available timeslots")
-                    return None, -1, True, {}
+                    print(
+                        f"link {src} -> {dst} does not have available timeslots")
+                    reward -= 1
+                    obs, _ = self.get_obs()
+                    return obs, reward, True, {}
                 reward += 1
-                # print(f"adding link {src} -> {dst}")
+                print(f"adding link {src} -> {dst}")
                 # self.controller.network.tsch_print()
                 obs, _ = env.get_obs()
                 # print(f"obs: {obs}, len: {obs.size}")
@@ -190,11 +196,13 @@ class HighLevelEnv(gym.Env):
                 # Before removing the link, we make sure that there exists
                 # at least two available timeslots in schedule of src and dst
                 if src_node.tsch_links_to_destination(dst_node.id) < 2:
-                    # print(
-                    #     f"link {src} -> {dst} does not have at least two available timeslots")
-                    return None, -1, True, {}
+                    print(
+                        f"link {src} -> {dst} does not have at least two available timeslots")
+                    reward -= 1
+                    obs, _ = self.get_obs()
+                    return obs, reward, True, {}
                 reward += 2
-                # print(f"removing link {src} -> {dst}")
+                print(f"removing link {src} -> {dst}")
                 obs, _ = env.get_obs()
                 # print(f"obs: {obs}, len: {obs.size}")
                 action, _ = model.predict(obs, deterministic=True)
@@ -213,37 +221,42 @@ class HighLevelEnv(gym.Env):
 
     def get_obs(self):
         # Get routing matrix
-        nodes_obs = common.get_obs_all_nodes(network=self.network,
-                                             max_ch=self.max_ch,
-                                             max_sf=self.max_sf,
-                                             min_value=self.nodes_min,
-                                             max_value=self.nodes_max,
-                                             nodes_prime_assignments=self.nodes_prime_assignments)
+        # nodes_obs = common.get_obs_all_nodes(network=self.network,
+        #                                      max_ch=self.max_ch,
+        #                                      max_sf=self.max_sf,
+        #                                      min_value=self.nodes_min,
+        #                                      max_value=self.nodes_max,
+        #                                      nodes_prime_assignments=self.nodes_prime_assignments)
         # print(f"routing_obs: {nodes_obs}")
+        route_obs = common.get_route_obs(
+            network=self.network, number_sensors=len(self.nodes_prime_assignments))
         # Append the overall TSCH schedule occupation
         tsch_obs = common.get_tsch_schedules(
             network=self.network, max_ch=self.max_ch, max_sf=self.max_sf)
-        obs = np.append(nodes_obs, tsch_obs)
+        # print(f"tsch_obs: {tsch_obs}")
+        tsch_obs = np.append(route_obs, tsch_obs)
+        # print(f"obs: {obs}")
         # Get user requirements
         user_req_obs = np.array(self.controller.user_requirements).flatten()
         # print(f"user_req_obs: {user_req_obs}")
-        obs = np.append(obs, user_req_obs)
+        obs = np.append(tsch_obs, user_req_obs)
         # Get metrics
         # We now save the observations with reward None
         metrics = common.get_reward(controller=self.controller)
         # print(f"metrics: {metrics}")
         obs = np.append(obs, metrics['power_normalized'])
         obs = np.append(obs, metrics['delay_normalized'])
-        obs = np.append(obs, metrics['pdr_mean'])
+        obs = np.append(obs, metrics['pdr_wam'])
         return obs, metrics['reward']
 
     def reset(self):
-        # print("resetting environment")
+        print("resetting environment")
         # Select the routing protocol to run
         select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
         # print(f"selected routing protocol: {select_routing_protocol}")
         # Set the routing protocol
-        routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
+        # routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
+        routing_protocol_class = common.ROUTING_PROTOCOLS['ShortestPath']
         # Reset the state of the environment to an initial state
         self.controller.router = routing_protocol_class(self.network)
         if not self.env_running:
