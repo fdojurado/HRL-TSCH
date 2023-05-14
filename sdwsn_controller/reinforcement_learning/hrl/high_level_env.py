@@ -164,7 +164,9 @@ class HighLevelEnv(gym.Env):
                                                       dst=dst_node):
                     # print(
                     #     f"link {src} -> {dst} does not exist in routing table")
-                    return None, -1, True, {}
+                    reward -= 1
+                    obs, _ = self.get_obs()
+                    return obs, reward, True, {}
                 reward += 1
                 # Before adding the link, we make sure that there exists
                 # at least one available timeslot in schedule of src and dst
@@ -173,7 +175,9 @@ class HighLevelEnv(gym.Env):
                 if (not np.any(ts_avail)):
                     # print(
                     #     f"link {src} -> {dst} does not have available timeslots")
-                    return None, -1, True, {}
+                    reward -= 1
+                    obs, _ = self.get_obs()
+                    return obs, reward, True, {}
                 reward += 1
                 # print(f"adding link {src} -> {dst}")
                 # self.controller.network.tsch_print()
@@ -192,7 +196,9 @@ class HighLevelEnv(gym.Env):
                 if src_node.tsch_links_to_destination(dst_node.id) < 2:
                     # print(
                     #     f"link {src} -> {dst} does not have at least two available timeslots")
-                    return None, -1, True, {}
+                    reward -= 1
+                    obs, _ = self.get_obs()
+                    return obs, reward, True, {}
                 reward += 2
                 # print(f"removing link {src} -> {dst}")
                 obs, _ = env.get_obs()
