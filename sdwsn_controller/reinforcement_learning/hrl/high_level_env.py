@@ -39,6 +39,7 @@ RM_LINK_MODEL_PATH = os.path.normpath(
 action_types = types.SimpleNamespace()
 action_types.ADD_LINK = 0
 action_types.RM_LINK = 1
+action_types.CURRENT_TSCH_SCHEDULE = 2
 
 
 class Link:
@@ -123,6 +124,11 @@ class HighLevelEnv(gym.Env):
                                                       env=env,
                                                       model=model)
                     counter += 1
+        #  Add current TSCH schedule action
+        self.actions_dict[counter] = Link(action=action_types.CURRENT_TSCH_SCHEDULE,
+                                          src=0, dst=0,
+                                          env=None,
+                                          model=None)
         for key, value in self.actions_dict.items():
             print(
                 f"key: {key}, value: {value.action}, {value.src}, {value.dst}")
@@ -209,6 +215,17 @@ class HighLevelEnv(gym.Env):
                     int(action))
                 # print(
                 #     f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+            case action_types.CURRENT_TSCH_SCHEDULE:
+                reward += 2
+                print(f"current TSCH schedule")
+                self.controller.network.tsch_print()
+                if self.run_in_cooja:
+                    # print(f"run in cooja")
+                    # Send the entire TSCH schedule
+                    self.controller.send_tsch_schedules()
+                    # Wait for the network to settle
+                    self.controller.wait()
+                    _, action_reward = self.get_obs()
         # Get the new observations
         new_obs, _ = self.get_obs()
         # print(f" new reward: {reward_obs}, action reward: {action_reward}")
