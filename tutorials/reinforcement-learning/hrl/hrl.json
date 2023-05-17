@@ -3,7 +3,7 @@
     "controller_type": "native controller",
     "network": {
         "name": "Cooja",
-        "processing_window": 40
+        "processing_window": 150
     },
     "sink_comm": {
         "name": "socket",
@@ -29,7 +29,7 @@
         "reward_processor": "EmulatedRewardProcessing",
         "max_episode_steps": 7,
         "env": "AddLinkEnv",
-        "run_in_cooja": false,
+        "run_in_cooja": true,
         "link_src": 2,
         "link_dst": 1
     },
