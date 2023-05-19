@@ -107,7 +107,8 @@ class PacketDissector():
                 # We now build the pdr DB
                 node.pdr_add(data_pkt.seq)
                 # We now build the delay DB
-                sampled_delay = data_pkt.asn * self.config.tsch.slot_duration
+                sampled_delay = data_pkt.asn * self.config.tsch.slot_duration\
+                    + self.config.tsch.slot_duration
                 node.delay_add(data_pkt.seq, sampled_delay)
                 return
             case _:
