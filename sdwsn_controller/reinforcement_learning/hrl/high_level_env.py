@@ -217,15 +217,16 @@ class HighLevelEnv(gym.Env):
                 #     f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
             case action_types.CURRENT_TSCH_SCHEDULE:
                 reward += 2
-                print(f"current TSCH schedule")
-                self.controller.network.tsch_print()
+                # print("current TSCH schedule")
+                # self.controller.network.tsch_print()
                 if self.run_in_cooja:
                     # print(f"run in cooja")
                     # Send the entire TSCH schedule
                     self.controller.send_tsch_schedules()
                     # Wait for the network to settle
                     self.controller.wait()
-                    _, action_reward = self.get_obs()
+                _, action_reward = self.get_obs()
+                action_info = {}
         # Get the new observations
         new_obs, _ = self.get_obs()
         # print(f" new reward: {reward_obs}, action reward: {action_reward}")

@@ -103,7 +103,7 @@ class AddLinkEnv(gym.Env):
         # We dont support overlapping links
         if not self.network.tsch_slot_free(ch=ch, ts=ts):
             reward -= 1
-            obs, _ = self.__get_obs()
+            obs, _ = self.get_obs()
             return obs, reward, True, {}
         reward += 1
         # We first add the Tx link at the given timeslot
@@ -112,7 +112,7 @@ class AddLinkEnv(gym.Env):
         # We penalize the action if the Tx slot cannot be added
         if add_tx is None:
             reward -= 1
-            obs, _ = self.__get_obs()
+            obs, _ = self.get_obs()
             return obs, reward, True, {}
         reward += 1
         # Add Rx slot
@@ -120,7 +120,7 @@ class AddLinkEnv(gym.Env):
         # We penalize the action if the Rx slot cannot be added
         if add_rx is None:
             reward -= 1
-            obs, _ = self.__get_obs()
+            obs, _ = self.get_obs()
             return obs, reward, True, {}
         reward += 1
         if self.run_in_cooja:
@@ -130,11 +130,11 @@ class AddLinkEnv(gym.Env):
             # Wait for the network to settle
             self.controller.wait()
             # Get the new observations
-            obs, new_reward = self.__get_obs()
+            obs, new_reward = self.get_obs()
             # We add the reward from the observations
             reward += new_reward
         else:
-            obs, _ = self.__get_obs()
+            obs, _ = self.get_obs()
         info = {}
         # We end the episode if there are not more available timeslots
         ts_avail = common.get_timeslots_available(
@@ -145,7 +145,7 @@ class AddLinkEnv(gym.Env):
             done = True
         return obs, reward, done, info
 
-    def __get_obs(self):
+    def get_obs(self):
         obs = common.get_obs_link(network=self.network,
                                   max_ch=self.max_ch, max_sf=self.max_sf,
                                   min_value=self.nodes_min, max_value=self.nodes_max,
@@ -201,9 +201,9 @@ class AddLinkEnv(gym.Env):
             # Wait for the network to settle
             self.controller.wait()
             # Get the observations
-            obs, _ = self.__get_obs()
+            obs, _ = self.get_obs()
             return obs
-        obs, _ = self.__get_obs()
+        obs, _ = self.get_obs()
         return obs
 
     def render(self, mode='console'):

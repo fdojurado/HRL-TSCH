@@ -105,14 +105,14 @@ class RemoveLinkEnv(gym.Env):
             # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
             #         it does not exist in {src.id}")
             reward -= 1
-            obs, _ = self.__get_obs()
+            obs, _ = self.get_obs()
             return obs, reward, True, {}
         reward += 1
         if coordinates.dst_id != dst.id:
             # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
             #         dst {dst.id} doest not exist in {src.id}")
             reward -= 1
-            obs, _ = self.__get_obs()
+            obs, _ = self.get_obs()
             return obs, reward, True, {}
         reward += 1
         # Remove Tx slot
@@ -126,11 +126,11 @@ class RemoveLinkEnv(gym.Env):
             # Wait for the network to settle
             self.controller.wait()
             # Get the new observations
-            obs, new_reward = self.__get_obs()
+            obs, new_reward = self.get_obs()
             # We add the reward from the observations
             reward += new_reward
         else:
-            obs, _ = self.__get_obs()
+            obs, _ = self.get_obs()
         info = {}
         # We end the episode if there is only one more slot
         # to dst in the TSCH schedule
@@ -139,7 +139,7 @@ class RemoveLinkEnv(gym.Env):
             done = True
         return obs, reward, done, info
 
-    def __get_obs(self):
+    def get_obs(self):
         obs = common.get_obs_link(network=self.network,
                                   max_ch=self.max_ch, max_sf=self.max_sf,
                                   min_value=self.nodes_min, max_value=self.nodes_max,
@@ -196,9 +196,9 @@ class RemoveLinkEnv(gym.Env):
             # Wait for the network to settle
             self.controller.wait()
             # Get the observations
-            obs, _ = self.__get_obs()
+            obs, _ = self.get_obs()
             return obs
-        obs, _ = self.__get_obs()
+        obs, _ = self.get_obs()
         return obs
 
     def render(self, mode='console'):
