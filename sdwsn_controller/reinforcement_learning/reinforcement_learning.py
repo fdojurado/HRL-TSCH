@@ -29,7 +29,7 @@ class ReinforcementLearning():
             reward_processor
     ) -> None:
 
-        self.env = env
+        self.__env = env
         self.reward_processor = reward_processor
         self.callback = None
 

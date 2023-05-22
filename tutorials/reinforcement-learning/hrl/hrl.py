@@ -16,16 +16,15 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import os
 import sys
-import pandas as pd
+import argparse
+import gym
 
-
+from sdwsn_controller.config import ENV
 from sdwsn_controller.config import SDWSNControllerConfig, CONTROLLERS
 from sdwsn_controller.reinforcement_learning.wrappers\
     import SaveOnBestTrainingRewardCallback
 
 from stable_baselines3.common.monitor import Monitor
-
-import numpy as np
 
 import shutil
 
@@ -33,25 +32,25 @@ from rich.logging import RichHandler
 
 import logging.config
 
-from stable_baselines3 import DQN, PPO, A2C
+from stable_baselines3 import DQN, PPO
 from stable_baselines3.common.monitor import Monitor
 
-TRAIN = 1
+# TRAIN = 1
 # CONFIG_FILE = "hrl.json"
 # TRAINED_MODEL = None
 # get the path of this example
 SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 # Config file
 CONFIG_FILE = os.path.normpath(os.path.join(
-    SELF_PATH, "hrl.json"))
+    SELF_PATH, "add_link.json"))
 # get path of the pre_trained models
-REPO_PATH = os.path.dirname(os.path.dirname(os.path.dirname(SELF_PATH)))
-PRE_TRAINED_PATH = os.path.normpath(os.path.join(
-    REPO_PATH, "sdwsn_controller", "reinforcement_learning", "hrl", "pre_trained"))
+# REPO_PATH = os.path.dirname(os.path.dirname(os.path.dirname(SELF_PATH)))
+# PRE_TRAINED_PATH = os.path.normpath(os.path.join(
+#     REPO_PATH, "sdwsn_controller", "reinforcement_learning", "hrl", "pre_trained"))
 # TRAINED_MODEL = os.path.normpath(os.path.join(
 #     SELF_PATH, "trained_model", "best_model.zip"))
-TRAINED_MODEL = os.path.normpath(os.path.join(
-    PRE_TRAINED_PATH, "sf_17", "add_link", "new_env", "add.zip"))
+# TRAINED_MODEL = os.path.normpath(os.path.join(
+#     PRE_TRAINED_PATH, "sf_17", "add_link", "new_env", "add.zip"))
 # TRAINED_MODEL = os.path.normpath(os.path.join(
 #     PRE_TRAINED_PATH, "sf_17", "high_level", "model.zip"))
 
@@ -123,7 +122,7 @@ def evaluation(env, model_path, controller):
     # run_analysis(simulation_name + str(i), output_folder)
 
 
-def main():
+def main(argparse):
     """
     This test the training, loading and testing of RL env.
     We dont use DB to avoid reducing the processing speed
@@ -151,20 +150,37 @@ def main():
     # monitor_log_dir = './trained_model_2_1_two/'
     os.makedirs(monitor_log_dir, exist_ok=True)
     # -------------------- setup controller ---------------------
-    config = SDWSNControllerConfig.from_json_file(CONFIG_FILE)
+    config = SDWSNControllerConfig.from_json_file(argparse.config)
     controller_class = CONTROLLERS[config.controller_type]
     controller = controller_class(config)
+    # Overwrite the contiki source in the config file
+    if argparse.contiki:
+        controller.__contiki_source = argparse.contiki
+    # Overwrite the run in cooja in the config file
+    env_class = ENV[config.reinforcement_learning.env]
+    env = env_class(
+        # config.reinforcement_learning.id,
+        config=config,
+        controller=controller,
+        network=controller.network,
+        max_ch=config.tsch.max_channel,
+        max_sf=config.tsch.max_slotframe,
+        link_src=config.reinforcement_learning.link_src,
+        link_dst=config.reinforcement_learning.link_dst,
+        run_in_cooja=argparse.cooja
+    )
+    controller.reinforcement_learning.env = env
     # ----------------- RL environment ----------------------------
     train_env = controller.reinforcement_learning.env
     train_env = Monitor(train_env, monitor_log_dir)
     # Train the agent
     best_model = SaveOnBestTrainingRewardCallback(
         check_freq=100, log_dir=monitor_log_dir)
-    if TRAIN:
+    if argparse.train:
         train(train_env, log_dir, callback=best_model,
-              model_path=TRAINED_MODEL)
+              model_path=argparse.model)
     else:
-        evaluation(env=train_env, model_path=TRAINED_MODEL,
+        evaluation(env=train_env, model_path=argparse.model,
                    controller=controller)
     controller.stop()
     # Delete folders
@@ -179,5 +195,18 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(
+        description='Test the training, loading and testing of RL env.')
+    parser.add_argument('--train', action='store_true',
+                        help='Train the model')
+    parser.add_argument('--config', type=str, default=CONFIG_FILE,
+                        help=f'Config file. Default: {CONFIG_FILE}')
+    parser.add_argument('--model', type=str, default=None,
+                        help='Trained model')
+    parser.add_argument('--contiki', type=str, default=None,
+                        help='Contiki source code')
+    parser.add_argument('--cooja', action='store_true',
+                        help='Run in Cooja')
+    args = parser.parse_args()
+    main(argparse=args)
     sys.exit(0)
