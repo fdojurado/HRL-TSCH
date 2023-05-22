@@ -114,7 +114,7 @@ class RemoveLinkEnv(gym.Env):
             reward -= 1
             obs, _ = self.get_obs()
             return obs, reward, True, {}
-        reward += 1
+        reward += 2
         # Remove Tx slot
         src.tsch_remove_link(ch=ch, ts=ts)
         # Remove Rx slot
