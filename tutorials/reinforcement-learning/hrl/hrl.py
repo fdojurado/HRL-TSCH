@@ -14,6 +14,10 @@
 
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+# py hrl.py --config ./high_level.json --model ../../../sdwsn_controller/reinforcement_learning/hrl/pre_trained/sf_17/high_level/model.zip --cooja --contiki ~/contiki-ng
+
+
 import os
 import sys
 import argparse
@@ -151,25 +155,15 @@ def main(argparse):
     os.makedirs(monitor_log_dir, exist_ok=True)
     # -------------------- setup controller ---------------------
     config = SDWSNControllerConfig.from_json_file(argparse.config)
-    controller_class = CONTROLLERS[config.controller_type]
-    controller = controller_class(config)
     # Overwrite the contiki source in the config file
     if argparse.contiki:
-        controller.__contiki_source = argparse.contiki
+        config.contiki.source = argparse.contiki
     # Overwrite the run in cooja in the config file
-    env_class = ENV[config.reinforcement_learning.env]
-    env = env_class(
-        # config.reinforcement_learning.id,
-        config=config,
-        controller=controller,
-        network=controller.network,
-        max_ch=config.tsch.max_channel,
-        max_sf=config.tsch.max_slotframe,
-        link_src=config.reinforcement_learning.link_src,
-        link_dst=config.reinforcement_learning.link_dst,
-        run_in_cooja=argparse.cooja
-    )
-    controller.reinforcement_learning.env = env
+    # By default all environments run in Cooja
+    if argparse.cooja is False:
+        config.reinforcement_learning.run_in_cooja = argparse.cooja
+    controller_class = CONTROLLERS[config.controller_type]
+    controller = controller_class(config)
     # ----------------- RL environment ----------------------------
     train_env = controller.reinforcement_learning.env
     train_env = Monitor(train_env, monitor_log_dir)
