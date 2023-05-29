@@ -76,8 +76,8 @@ class EmulatedRewardProcessing(RewardProcessing):
         # Get the normalized average pdr for this cycle
         pdr_wam, pdr_mean = self.__get_network_pdr()
         # Calculate the reward
-        reward = -1*(alpha*power_normalized+beta *
-                     delay_normalized+delta*(1-pdr_mean))
+        reward = 2-1*(alpha*power_normalized+beta *
+                      delay_normalized+delta*(1-pdr_mean))
         info = {
             "timestamp": sample_time,
             "alpha": alpha,
