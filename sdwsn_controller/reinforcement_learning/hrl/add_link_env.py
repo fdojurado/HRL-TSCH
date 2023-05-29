@@ -105,7 +105,7 @@ class AddLinkEnv(gym.Env):
             reward -= 1
             obs, _ = self.get_obs()
             return obs, reward, True, {}
-        reward += 1
+        # reward += 1
         # We first add the Tx link at the given timeslot
         add_tx = src.tsch_add_link(
             cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
@@ -114,7 +114,7 @@ class AddLinkEnv(gym.Env):
             reward -= 1
             obs, _ = self.get_obs()
             return obs, reward, True, {}
-        reward += 1
+        # reward += 1
         # Add Rx slot
         add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
         # We penalize the action if the Rx slot cannot be added
@@ -122,7 +122,7 @@ class AddLinkEnv(gym.Env):
             reward -= 1
             obs, _ = self.get_obs()
             return obs, reward, True, {}
-        reward += 1
+        # reward += 1
         if self.run_in_cooja:
             # All good, we can now run the simulation
             # Send the entire TSCH schedule
@@ -132,7 +132,7 @@ class AddLinkEnv(gym.Env):
             # Get the new observations
             obs, new_reward = self.get_obs()
             # We add the reward from the observations
-            reward += new_reward
+            reward = new_reward
         else:
             obs, _ = self.get_obs()
         info = {}

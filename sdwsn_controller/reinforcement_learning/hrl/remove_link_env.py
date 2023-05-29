@@ -107,14 +107,14 @@ class RemoveLinkEnv(gym.Env):
             reward -= 1
             obs, _ = self.get_obs()
             return obs, reward, True, {}
-        reward += 1
+        # reward += 1
         if coordinates.dst_id != dst.id:
             # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
             #         dst {dst.id} doest not exist in {src.id}")
             reward -= 1
             obs, _ = self.get_obs()
             return obs, reward, True, {}
-        reward += 2
+        # reward += 2
         # Remove Tx slot
         src.tsch_remove_link(ch=ch, ts=ts)
         # Remove Rx slot
@@ -128,7 +128,7 @@ class RemoveLinkEnv(gym.Env):
             # Get the new observations
             obs, new_reward = self.get_obs()
             # We add the reward from the observations
-            reward += new_reward
+            reward = new_reward
         else:
             obs, _ = self.get_obs()
         info = {}

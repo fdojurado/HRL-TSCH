@@ -173,7 +173,7 @@ class HighLevelEnv(gym.Env):
                     reward -= 1
                     obs, _ = self.get_obs()
                     return obs, reward, True, {}
-                reward += 1
+                # reward += 1
                 # Before adding the link, we make sure that there exists
                 # at least one available timeslot in schedule of src and dst
                 ts_avail = common.get_timeslots_available(
@@ -184,7 +184,7 @@ class HighLevelEnv(gym.Env):
                     reward -= 1
                     obs, _ = self.get_obs()
                     return obs, reward, True, {}
-                reward += 1
+                # reward += 1
                 # print(f"adding link {src} -> {dst}")
                 # self.controller.network.tsch_print()
                 obs, _ = env.get_obs()
@@ -205,7 +205,7 @@ class HighLevelEnv(gym.Env):
                     reward -= 1
                     obs, _ = self.get_obs()
                     return obs, reward, True, {}
-                reward += 2
+                # reward += 2
                 # print(f"removing link {src} -> {dst}")
                 obs, _ = env.get_obs()
                 # print(f"obs: {obs}, len: {obs.size}")
@@ -230,7 +230,7 @@ class HighLevelEnv(gym.Env):
         # Get the new observations
         new_obs, _ = self.get_obs()
         # print(f" new reward: {reward_obs}, action reward: {action_reward}")
-        reward += action_reward
+        reward = action_reward
         # print(
         #     f"obs: {new_obs}, len: {new_obs.size}, reward: {reward}, info: {action_info}, done: {action_done}")
         return new_obs, reward, False, action_info
