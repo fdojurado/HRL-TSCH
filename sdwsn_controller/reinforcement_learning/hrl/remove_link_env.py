@@ -104,16 +104,14 @@ class RemoveLinkEnv(gym.Env):
         if (coordinates is None):
             # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
             #         it does not exist in {src.id}")
-            reward -= 1
             obs, _ = self.get_obs()
-            return obs, reward, True, {}
+            return obs, -1, True, {}
         # reward += 1
         if coordinates.dst_id != dst.id:
             # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
             #         dst {dst.id} doest not exist in {src.id}")
-            reward -= 1
             obs, _ = self.get_obs()
-            return obs, reward, True, {}
+            return obs, -1, True, {}
         # reward += 2
         # Remove Tx slot
         src.tsch_remove_link(ch=ch, ts=ts)

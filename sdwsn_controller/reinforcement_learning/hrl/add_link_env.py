@@ -102,26 +102,23 @@ class AddLinkEnv(gym.Env):
         # We first check if the slot is free across all nodes
         # We dont support overlapping links
         if not self.network.tsch_slot_free(ch=ch, ts=ts):
-            reward -= 1
             obs, _ = self.get_obs()
-            return obs, reward, True, {}
+            return obs, -1, True, {}
         # reward += 1
         # We first add the Tx link at the given timeslot
         add_tx = src.tsch_add_link(
             cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
         # We penalize the action if the Tx slot cannot be added
         if add_tx is None:
-            reward -= 1
             obs, _ = self.get_obs()
-            return obs, reward, True, {}
+            return obs, -1, True, {}
         # reward += 1
         # Add Rx slot
         add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
         # We penalize the action if the Rx slot cannot be added
         if add_rx is None:
-            reward -= 1
             obs, _ = self.get_obs()
-            return obs, reward, True, {}
+            return obs, -1, True, {}
         # reward += 1
         if self.run_in_cooja:
             # All good, we can now run the simulation
