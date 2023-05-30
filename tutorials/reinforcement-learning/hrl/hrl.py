@@ -64,7 +64,9 @@ def train(env, log_dir, callback, model_path=None):
     Just use the DQN algorithm.
     """
     if model_path:
-        model = DQN.load(model_path, env=env)
+        model = DQN.load(model_path, env=env, custom_objects={
+                         'action_space': env.action_space,
+                         'observation_space': env.observation_space})
     else:
         model = DQN("MlpPolicy",
                     env,
