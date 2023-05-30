@@ -79,6 +79,19 @@ def train(env, log_dir, callback, model_path=None):
                     learning_starts=400,
                     tensorboard_log=log_dir,
                     verbose=1)
+        # Parameters for the remove link env
+        # model = DQN("MlpPolicy",
+        #             env,
+        #             learning_rate=0.004,
+        #             exploration_fraction=0.7,
+        #             # Replay buffer size (default: 1000000)
+        #             target_update_interval=100,
+        #             # Discount factor (default: 0.99)
+        #             gamma=0.95,
+        #             batch_size=64,
+        #             learning_starts=500,
+        #             tensorboard_log=log_dir,
+        #             verbose=1)
 
     model.learn(total_timesteps=int(2e3),
                 tb_log_name='training', callback=callback)
@@ -97,28 +110,29 @@ def evaluation(env, model_path, controller):
     # Test the trained agent
     len_avg = 0
     reward_avg = 0
-    for i in range(10):
+    episodes = 10
+    for i in range(episodes):
         # Pandas df to store results at each iteration
         obs = env.reset()
-        print(f'Observation: {obs}')
+        # print(f'Observation: {obs}')
         controller.user_requirements = (0.8, 0.1, 0.1)
         done = False
         acc_reward = 0
         # Get last observations non normalized
         while (not done):
-            controller.network.tsch_print()
+            # controller.network.tsch_print()
             action, _ = model.predict(obs, deterministic=True)
-            print("Action:", action)
+            # print("Action:", action)
             obs, reward, done, info = env.step(int(action))
-            print(f"obs: {obs}, reward: {reward} info: {info} done: {done}")
+            # print(f"obs: {obs}, reward: {reward} info: {info} done: {done}")
             # Get last observations non normalized
             acc_reward += reward
             # Add row to DataFrame
         # print("Total reward:", acc_reward)
         len_avg += info['episode']['l']
         reward_avg += acc_reward
-    print("Average length:", len_avg/10)
-    print("Average reward:", reward_avg/10)
+    print("Average length:", len_avg/episodes)
+    print("Average reward:", reward_avg/episodes)
     # df.to_csv(output_folder+simulation_name+str(i)+'.csv')
     # run_analysis(simulation_name + str(i), output_folder)
 
