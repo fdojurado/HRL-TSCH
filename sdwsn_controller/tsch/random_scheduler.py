@@ -66,7 +66,6 @@ class RandomScheduler(TSCHScheduler):
         #              sf size {current_sf_size}')
         link = kwargs.get('link', None)
         nums_links = kwargs.get('num_links', 1)
-        max_redundant_links = 2
         links_added = []
         self.network.tsch_clear()
         self.network.tsch_slotframe_size = current_sf_size
@@ -94,7 +93,7 @@ class RandomScheduler(TSCHScheduler):
                         else:
                             rand_number = random.uniform(0, 1)
                             while (rand_number < 0.5 and
-                                   redundant_link < max_redundant_links):
+                                   redundant_link < nums_links):
                                 # print("adding a redundant link")
                                 redundant_link += 1
                                 self.add_random_link(

@@ -36,7 +36,7 @@ from rich.logging import RichHandler
 
 import logging.config
 
-from stable_baselines3 import DQN, PPO
+from stable_baselines3 import DQN, DQN
 from stable_baselines3.common.monitor import Monitor
 
 # TRAIN = 1
@@ -61,29 +61,24 @@ CONFIG_FILE = os.path.normpath(os.path.join(
 
 def train(env, log_dir, callback, model_path=None):
     """
-    Just use the PPO algorithm.
+    Just use the DQN algorithm.
     """
     if model_path:
-        model = PPO.load(model_path, env=env)
+        model = DQN.load(model_path, env=env)
     else:
         model = DQN("MlpPolicy",
                     env,
-                    learning_rate=0.003,
-                    learning_starts=500,
-                    target_update_interval=16,
-                    buffer_size=30000,
-                    batch_size=32,
-                    exploration_fraction=0.5,
-                    tensorboard_log=log_dir,
-                    verbose=1)
-        model = PPO("MlpPolicy",
-                    env,
-                    learning_rate=0.0008,
-                    n_steps=128,
+                    learning_rate=0.005,
+                    exploration_fraction=0.6,
+                    # Replay buffer size (default: 1000000)
+                    target_update_interval=100,
+                    # Discount factor (default: 0.99)
+                    batch_size=64,
+                    learning_starts=400,
                     tensorboard_log=log_dir,
                     verbose=1)
 
-    model.learn(total_timesteps=int(500e3),
+    model.learn(total_timesteps=int(2e3),
                 tb_log_name='training', callback=callback)
     # Let's save the model
     path = "".join([log_dir, "dqn_link_2_1_sdwsn"])
@@ -95,7 +90,7 @@ def train(env, log_dir, callback, model_path=None):
 
 
 def evaluation(env, model_path, controller):
-    model = PPO.load(model_path, env=env)
+    model = DQN.load(model_path, env=env)
 
     # Test the trained agent
     len_avg = 0

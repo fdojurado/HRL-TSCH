@@ -186,7 +186,7 @@ class AddLinkEnv(gym.Env):
         # Set the initial SF size, this has to be greater that the # sensors
         # We now set the TSCH schedules for the current routing
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, num_links=3)
+            self.paths, self.max_sf, num_links=0)
         # self.network.tsch_print()
         if self.run_in_cooja:
             self.controller.user_requirements = random.choice(
