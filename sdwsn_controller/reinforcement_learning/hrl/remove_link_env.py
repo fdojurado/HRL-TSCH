@@ -128,6 +128,7 @@ class RemoveLinkEnv(gym.Env):
             # We add the reward from the observations
             reward = new_reward
         else:
+            reward = 1
             obs, _ = self.get_obs()
         info = {}
         # We end the episode if there is only one more slot
@@ -181,7 +182,7 @@ class RemoveLinkEnv(gym.Env):
         # Set the initial SF size, this has to be greater that the # sensors
         # We now set the TSCH schedules for the current routing
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, link=self.link, num_links=5)
+            self.paths, self.max_sf, link=self.link, num_links=7)
         # self.network.tsch_print()
         if self.run_in_cooja:
             # We now set and save the user requirements
