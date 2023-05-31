@@ -68,6 +68,7 @@ def train(env, log_dir, callback, model_path=None):
                          'action_space': env.action_space,
                          'observation_space': env.observation_space})
     else:
+        # Parameters for the add link env
         model = DQN("MlpPolicy",
                     env,
                     learning_rate=0.005,
@@ -75,8 +76,9 @@ def train(env, log_dir, callback, model_path=None):
                     # Replay buffer size (default: 1000000)
                     target_update_interval=100,
                     # Discount factor (default: 0.99)
+                    gamma=0.95,
                     batch_size=64,
-                    learning_starts=400,
+                    learning_starts=500,
                     tensorboard_log=log_dir,
                     verbose=1)
         # Parameters for the remove link env

@@ -131,6 +131,7 @@ class AddLinkEnv(gym.Env):
             # We add the reward from the observations
             reward = new_reward
         else:
+            reward = 1
             obs, _ = self.get_obs()
         info = {}
         # We end the episode if there are not more available timeslots
