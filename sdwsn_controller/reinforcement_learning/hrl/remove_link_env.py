@@ -31,14 +31,11 @@ class RemoveLinkEnv(gym.Env):
             network: object,
             max_ch: int,
             max_sf: int,
-            link_src: int,
-            link_dst: int,
             **kwargs
     ) -> None:
         super(RemoveLinkEnv, self).__init__()
         self.run_in_cooja = kwargs.get('run_in_cooja')
         # Set the link to assign the best action
-        self.link = tuple((link_src, link_dst))
         # Variable to control the environment initialization
         self.env_running = False
         # We need to define explicitly the number of sensor nodes
@@ -48,12 +45,17 @@ class RemoveLinkEnv(gym.Env):
         # self.max_ts = max_ts
         self.max_ch = max_ch
         self.max_sf = max_sf
-        # Assign prime number to sensor nodes
-        self.nodes_prime_assignments, self.nodes_min, self.nodes_max = \
-            common.nodes_prime_assignments(self.number_sensors)
-        # print(
-        #     f'Nodes prime assignments: {self.nodes_prime_assignments} \
-        #         min: {self.nodes_min} max: {self.nodes_max}')
+        # list of nodes range (1, self.number_sensors+1)
+        self.nodes = list(range(0, self.number_sensors+1))
+        # Max node id in the nodes list
+        self.max_node_id = max(self.nodes)
+        # Min node id in the nodes list
+        self.min_node_id = min(self.nodes)
+        # Print nodes, max and min node id
+        # print(f"nodes: {self.nodes}, max_node_id: {self.max_node_id}, \
+        #         min_node_id: {self.min_node_id}")
+        # Another observation is the link to remove
+        self.link = None
         # Define action and observation space
         self.actions_dict = {}
         count = 0
@@ -77,8 +79,8 @@ class RemoveLinkEnv(gym.Env):
         # normalized power consumption, normalized delay, and
         # normalized reliability
         self.n_observations = self.max_ch * self.max_sf * 3 + \
-            (self.number_sensors+1)*(self.number_sensors+1) + 6
-        self.observation_space = spaces.Box(low=0, high=1,
+            (self.number_sensors+1)*(self.number_sensors+1) + 6 + 1
+        self.observation_space = spaces.Box(low=-1, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
     def step(self, action: int):
@@ -141,13 +143,19 @@ class RemoveLinkEnv(gym.Env):
     def get_obs(self):
         obs = common.get_obs_link(network=self.network,
                                   max_ch=self.max_ch, max_sf=self.max_sf,
-                                  min_value=self.nodes_min, max_value=self.nodes_max,
-                                  nodes_prime_assignments=self.nodes_prime_assignments,
-                                  link=self.link)
+                                  min_node_id=self.min_node_id,
+                                  max_node_id=self.max_node_id,
+                                  nodes_list=self.nodes,
+                                  link=self.link,
+                                  links_prime_assignments=self.link_prime_assignments,
+                                  link_prime_max=self.link_prime_max,
+                                  link_prime_min=self.link_prime_min)
         # Get user requirements
         user_req_obs = np.array(self.controller.user_requirements).flatten()
         # print(f"user_req_obs: {user_req_obs}")
         obs = np.append(obs, user_req_obs)
+        # Attach the link to remove
+        obs = np.append(obs, self.link_normalized)
         # Get metrics
         # We now save the observations with reward None
         if self.run_in_cooja:
@@ -161,6 +169,9 @@ class RemoveLinkEnv(gym.Env):
         obs = np.append(obs, 0)
         obs = np.append(obs, 0)
         return obs, 1
+    
+    def stop(self):
+        self.env_running = False
 
     def reset(self):
         # print("resetting environment")
@@ -177,8 +188,37 @@ class RemoveLinkEnv(gym.Env):
             self.controller.wait()
         # We get the network links, useful when calculating the routing
         G = self.controller.get_network_links()
+        # Print the network links
+        # print(f"network links: {G.edges}")
+        # Set link prime numbers
+        self.link_prime_assignments, \
+            self.link_prime_min, self.link_prime_max = \
+            common.links_prime_assignments(
+                G.edges)
+        # print(f"link_prime_assignments: {self.link_prime_assignments}, \
+        #         link_prime_max: {self.link_prime_max}, \
+        #         link_prime_min: {self.link_prime_min}")
         # Run the ShortestPath algorithm with the current links
         self.paths = self.controller.compute_routes(G)
+        # print(f"paths: {self.paths}")
+        # Select a link to remove from the routes links in the network
+        self.link = random.choice(self.network.routes_links())
+        # print(f"selected link: {self.link}")
+        # Is this link in the link prime assignments?
+        if self.link not in self.link_prime_assignments:
+            # print(f"link {self.link} not in link_prime_assignments")
+            self.link_aux = (self.link[1], self.link[0])
+            self.link_normalized = common.normalize(
+                self.link_prime_assignments[self.link_aux],
+                self.link_prime_max,
+                self.link_prime_min)
+        else:
+            self.link_normalized = common.normalize(
+                self.link_prime_assignments[self.link],
+                self.link_prime_max,
+                self.link_prime_min)
+        # Print the value of the link prime number
+        # print(f"link_normalized: {self.link_normalized}")
         # Set the initial SF size, this has to be greater that the # sensors
         # We now set the TSCH schedules for the current routing
         self.controller.compute_tsch_schedule(

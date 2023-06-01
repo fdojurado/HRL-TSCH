@@ -203,3 +203,8 @@ class PacketDissector():
         # sdn IP packet succeed
         logger.debug("succeed unpacking SDN NA packet")
         return pkt
+    
+    def clear(self):
+        self.ack_pkt = None
+        self.cycle_sequence = 0
+        self.sequence = 0

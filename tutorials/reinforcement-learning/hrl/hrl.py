@@ -59,33 +59,27 @@ CONFIG_FILE = os.path.normpath(os.path.join(
 #     PRE_TRAINED_PATH, "sf_17", "high_level", "model.zip"))
 
 
-def train(env, log_dir, callback, model_path=None):
+def train(env, tensorlog, callback, monitor_log_dir, model_path=None):
     """
     Just use the DQN algorithm.
     """
     if model_path:
-        model = DQN.load(model_path, env=env, custom_objects={
-                         'action_space': env.action_space,
-                         'observation_space': env.observation_space})
+        path = "".join([monitor_log_dir, "/best_model.zip"])
+        buffer_path = "".join([monitor_log_dir, "/buffer"])
+        model = DQN.load(path)
+        model.load_replay_buffer(buffer_path)
+        model.set_env(env)
+        model._last_obs = None
+        model.learn(total_timesteps=int(100), log_interval=4,
+                    reset_num_timesteps=False,
+                    callback=callback)
+        # model.save_replay_buffer(buffer_path)
     else:
         # Parameters for the add link env
-        model = DQN("MlpPolicy",
-                    env,
-                    learning_rate=0.005,
-                    exploration_fraction=0.6,
-                    # Replay buffer size (default: 1000000)
-                    target_update_interval=100,
-                    # Discount factor (default: 0.99)
-                    gamma=0.95,
-                    batch_size=64,
-                    learning_starts=500,
-                    tensorboard_log=log_dir,
-                    verbose=1)
-        # Parameters for the remove link env
         # model = DQN("MlpPolicy",
         #             env,
-        #             learning_rate=0.004,
-        #             exploration_fraction=0.7,
+        #             learning_rate=0.005,
+        #             exploration_fraction=0.6,
         #             # Replay buffer size (default: 1000000)
         #             target_update_interval=100,
         #             # Discount factor (default: 0.99)
@@ -94,16 +88,50 @@ def train(env, log_dir, callback, model_path=None):
         #             learning_starts=500,
         #             tensorboard_log=log_dir,
         #             verbose=1)
+        # Parameters for the remove link env
+        model = DQN("MlpPolicy",
+                    env,
+                    learning_rate=0.005,
+                    exploration_fraction=0.6,
+                    # Replay buffer size (default: 1000000)
+                    target_update_interval=100,
+                    # Discount factor (default: 0.99)
+                    gamma=0.95,
+                    train_freq=4,
+                    batch_size=256,
+                    learning_starts=1000,
+                    tensorboard_log=tensorlog,
+                    verbose=1)
 
-    model.learn(total_timesteps=int(2e3),
-                tb_log_name='training', callback=callback)
-    # Let's save the model
-    path = "".join([log_dir, "dqn_link_2_1_sdwsn"])
-    model.save(path)
+        model.learn(total_timesteps=int(2e2),
+                    tb_log_name='training', callback=callback)
+        # Let's save the model
+        # path = "".join([monitor_log_dir, "dqn_link_2_1_sdwsn"])
+        # model.save(path)
+        # Let's save the buffer too
+        buffer_path = "".join([monitor_log_dir, "/buffer"])
+        model.save_replay_buffer(buffer_path)
 
-    del model  # remove to demonstrate saving and loading
+    # del model  # remove to demonstrate saving and loading
 
-    return path
+    # controller.stop()
+
+    # # Load model
+    # model = DQN.load(path)
+    # model.load_replay_buffer(buffer_path)
+    # env.stop()
+    # model.set_env(env)
+    # print(f" env running1: {env.env_running}")
+    # env.env_running = False
+    # print(f" env running2: {env.env_running}")
+    # model.env.env_running = False
+    # # Load buffer
+
+    # # env.reset()
+    # model._last_obs = None
+    # model.learn(total_timesteps=int(3e3), log_interval=4, reset_num_timesteps=False)
+
+    return
 
 
 def evaluation(env, model_path, controller):
@@ -116,17 +144,20 @@ def evaluation(env, model_path, controller):
     for i in range(episodes):
         # Pandas df to store results at each iteration
         obs = env.reset()
+        # Link to add/remove
+        link = env.link
+        print(f'Link at reset: {link}')
         # print(f'Observation: {obs}')
         controller.user_requirements = (0.8, 0.1, 0.1)
         done = False
         acc_reward = 0
         # Get last observations non normalized
         while (not done):
-            # controller.network.tsch_print()
+            controller.network.tsch_print()
             action, _ = model.predict(obs, deterministic=True)
-            # print("Action:", action)
+            print("Action:", action)
             obs, reward, done, info = env.step(int(action))
-            # print(f"obs: {obs}, reward: {reward} info: {info} done: {done}")
+            print(f"obs: {obs}, reward: {reward} info: {info} done: {done}")
             # Get last observations non normalized
             acc_reward += reward
             # Add row to DataFrame
@@ -184,7 +215,9 @@ def main(argparse):
     best_model = SaveOnBestTrainingRewardCallback(
         check_freq=100, log_dir=monitor_log_dir)
     if argparse.train:
-        train(train_env, log_dir, callback=best_model,
+        train(train_env, tensorlog=log_dir,
+              callback=best_model,
+              monitor_log_dir=monitor_log_dir,
               model_path=argparse.model)
     else:
         evaluation(env=train_env, model_path=argparse.model,

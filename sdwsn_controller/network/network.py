@@ -147,6 +147,15 @@ class Network:
 
         logger.debug(f"Network routing table\n{common.log_table(table)}")
 
+    # Get the current routes in the network as a list of tuples
+    # (src, via)
+    def routes_links(self) -> List[Tuple[int, int]]:
+        routes = []
+        for node in self.nodes.values():
+            for route in node.routes_get().values():
+                routes.append((node.id, route.nexthop_id))
+        return routes  # List of tuples (src, via)
+
     def routes_get(self) -> dict:
         routes = {}
         for node in self.nodes.values():
@@ -515,6 +524,8 @@ class Network:
         # Clear the running flag
         self.network_running = False
         self.nodes_clear()
+        # Clear the packet dissector
+        self.packet_dissector.clear()
         # Stop the socket
         self.stop_socket()
 
