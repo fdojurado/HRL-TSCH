@@ -73,7 +73,7 @@ def train(env, tensorlog, callback, monitor_log_dir, model_path=None):
         model.learn(total_timesteps=int(100), log_interval=4,
                     reset_num_timesteps=False,
                     callback=callback)
-        # model.save_replay_buffer(buffer_path)
+        model.save_replay_buffer(buffer_path)
     else:
         # Parameters for the add link env
         # model = DQN("MlpPolicy",
@@ -99,18 +99,18 @@ def train(env, tensorlog, callback, monitor_log_dir, model_path=None):
                     gamma=0.95,
                     train_freq=4,
                     batch_size=256,
-                    learning_starts=1000,
+                    learning_starts=500,
                     tensorboard_log=tensorlog,
                     verbose=1)
 
-        model.learn(total_timesteps=int(2e2),
+        model.learn(total_timesteps=int(50e3),
                     tb_log_name='training', callback=callback)
         # Let's save the model
         # path = "".join([monitor_log_dir, "dqn_link_2_1_sdwsn"])
         # model.save(path)
         # Let's save the buffer too
-        buffer_path = "".join([monitor_log_dir, "/buffer"])
-        model.save_replay_buffer(buffer_path)
+        # buffer_path = "".join([monitor_log_dir, "/buffer"])
+        # model.save_replay_buffer(buffer_path)
 
     # del model  # remove to demonstrate saving and loading
 
