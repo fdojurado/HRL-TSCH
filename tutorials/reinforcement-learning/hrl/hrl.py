@@ -262,7 +262,7 @@ if __name__ == '__main__':
                         help='Contiki source code')
     parser.add_argument('--cooja', action='store_true',
                         help='Run in Cooja')
-    parser.add_argument('action', choices=['add', 'remove'], help='Specify the type of environment')
+    parser.add_argument('--env', '--action', choices=['add', 'remove'], help='Specify the type of environment')
     args = parser.parse_args()
     main(argparse=args)
     sys.exit(0)
