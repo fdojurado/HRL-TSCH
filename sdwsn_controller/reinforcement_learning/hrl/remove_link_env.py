@@ -169,7 +169,7 @@ class RemoveLinkEnv(gym.Env):
         obs = np.append(obs, 0)
         obs = np.append(obs, 0)
         return obs, 1
-    
+
     def stop(self):
         self.env_running = False
 

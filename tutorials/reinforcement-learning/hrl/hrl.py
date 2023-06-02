@@ -59,21 +59,32 @@ CONFIG_FILE = os.path.normpath(os.path.join(
 #     PRE_TRAINED_PATH, "sf_17", "high_level", "model.zip"))
 
 
-def train(env, tensorlog, callback, monitor_log_dir, model_path=None):
+def train(env, tensorlog, callback, monitor_log_dir, controller, model_path=None):
     """
     Just use the DQN algorithm.
     """
     if model_path:
         path = "".join([monitor_log_dir, "/best_model.zip"])
         buffer_path = "".join([monitor_log_dir, "/buffer"])
-        model = DQN.load(path)
-        model.load_replay_buffer(buffer_path)
-        model.set_env(env)
-        model._last_obs = None
-        model.learn(total_timesteps=int(100), log_interval=4,
-                    reset_num_timesteps=False,
-                    callback=callback)
-        model.save_replay_buffer(buffer_path)
+        # Loop for multiple chunks of training
+        loops = 2
+        for i in range(loops):
+            if i == 0:
+                model = DQN.load(model_path)
+            else:
+                model = DQN.load(path)
+                model.load_replay_buffer(buffer_path)
+                env.stop()
+            model.set_env(env)
+            model._last_obs = None
+            model.learn(total_timesteps=int(1010), log_interval=4,
+                        reset_num_timesteps=False,
+                        callback=callback)
+            model.save_replay_buffer(buffer_path)
+
+            del model
+            controller.stop()
+
     else:
         # Parameters for the add link env
         # model = DQN("MlpPolicy",
@@ -218,7 +229,8 @@ def main(argparse):
         train(train_env, tensorlog=log_dir,
               callback=best_model,
               monitor_log_dir=monitor_log_dir,
-              model_path=argparse.model)
+              model_path=argparse.model,
+              controller=controller)
     else:
         evaluation(env=train_env, model_path=argparse.model,
                    controller=controller)
