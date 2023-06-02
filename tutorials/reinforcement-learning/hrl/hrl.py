@@ -64,26 +64,20 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env,mod
     Just use the DQN algorithm.
     """
     if model_path:
-        path = "".join([monitor_log_dir, "/best_model.zip"])
+        # path = "".join([monitor_log_dir, "/best_model.zip"])
         buffer_path = "".join([monitor_log_dir, "/buffer"])
-        # Loop for multiple chunks of training
-        loops = 2
-        for i in range(loops):
-            if i == 0:
-                model = DQN.load(model_path)
-            else:
-                model = DQN.load(path)
-                model.load_replay_buffer(buffer_path)
-                env.stop()
-            model.set_env(env)
-            model._last_obs = None
-            model.learn(total_timesteps=int(1010), log_interval=4,
-                        reset_num_timesteps=False,
-                        callback=callback)
-            model.save_replay_buffer(buffer_path)
+        # Single loop training. 1K steps per training
+        model = DQN.load(model_path)
+        model.load_replay_buffer(buffer_path)
+        env.stop()
+        model.set_env(env)
+        model._last_obs = None
+        model.learn(total_timesteps=int(1100), log_interval=4,
+                    reset_num_timesteps=False,
+                    callback=callback)
+        model.save_replay_buffer(buffer_path)
 
-            del model
-            controller.stop()
+        controller.stop()
 
     else:
         # Parameters for the add link env
