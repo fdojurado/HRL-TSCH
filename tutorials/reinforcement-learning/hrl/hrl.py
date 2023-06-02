@@ -59,7 +59,7 @@ CONFIG_FILE = os.path.normpath(os.path.join(
 #     PRE_TRAINED_PATH, "sf_17", "high_level", "model.zip"))
 
 
-def train(env, tensorlog, callback, monitor_log_dir, controller, model_path=None):
+def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env,model_path=None):
     """
     Just use the DQN algorithm.
     """
@@ -87,32 +87,34 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, model_path=None
 
     else:
         # Parameters for the add link env
-        model = DQN("MlpPolicy",
-                    env,
-                    learning_rate=0.005,
-                    exploration_fraction=0.6,
-                    # Replay buffer size (default: 1000000)
-                    target_update_interval=100,
-                    # Discount factor (default: 0.99)
-                    gamma=0.95,
-                    batch_size=64,
-                    learning_starts=500,
-                    tensorboard_log=tensorlog,
-                    verbose=1)
+        if type_of_env == 'add':
+            model = DQN("MlpPolicy",
+                        env,
+                        learning_rate=0.005,
+                        exploration_fraction=0.6,
+                        # Replay buffer size (default: 1000000)
+                        target_update_interval=100,
+                        # Discount factor (default: 0.99)
+                        gamma=0.95,
+                        batch_size=64,
+                        learning_starts=500,
+                        tensorboard_log=tensorlog,
+                        verbose=1)
         # Parameters for the remove link env
-        # model = DQN("MlpPolicy",
-        #             env,
-        #             learning_rate=0.005,
-        #             exploration_fraction=0.6,
-        #             # Replay buffer size (default: 1000000)
-        #             target_update_interval=100,
-        #             # Discount factor (default: 0.99)
-        #             gamma=0.95,
-        #             train_freq=4,
-        #             batch_size=256,
-        #             learning_starts=500,
-        #             tensorboard_log=tensorlog,
-        #             verbose=1)
+        if type_of_env == 'remove':
+            model = DQN("MlpPolicy",
+                        env,
+                        learning_rate=0.005,
+                        exploration_fraction=0.6,
+                        # Replay buffer size (default: 1000000)
+                        target_update_interval=100,
+                        # Discount factor (default: 0.99)
+                        gamma=0.95,
+                        train_freq=4,
+                        batch_size=256,
+                        learning_starts=500,
+                        tensorboard_log=tensorlog,
+                        verbose=1)
 
         model.learn(total_timesteps=int(50e3),
                     tb_log_name='training', callback=callback)
@@ -230,7 +232,8 @@ def main(argparse):
               callback=best_model,
               monitor_log_dir=monitor_log_dir,
               model_path=argparse.model,
-              controller=controller)
+              controller=controller,
+              type_of_env=argparse.action)
     else:
         evaluation(env=train_env, model_path=argparse.model,
                    controller=controller)
@@ -259,6 +262,7 @@ if __name__ == '__main__':
                         help='Contiki source code')
     parser.add_argument('--cooja', action='store_true',
                         help='Run in Cooja')
+    parser.add_argument('action', choices=['add', 'remove'], help='Specify the type of environment')
     args = parser.parse_args()
     main(argparse=args)
     sys.exit(0)
