@@ -233,7 +233,7 @@ def main(argparse):
               monitor_log_dir=monitor_log_dir,
               model_path=argparse.model,
               controller=controller,
-              type_of_env=argparse.action)
+              type_of_env=argparse.env)
     else:
         evaluation(env=train_env, model_path=argparse.model,
                    controller=controller)
