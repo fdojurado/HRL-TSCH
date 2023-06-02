@@ -87,19 +87,6 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, model_path=None
 
     else:
         # Parameters for the add link env
-        # model = DQN("MlpPolicy",
-        #             env,
-        #             learning_rate=0.005,
-        #             exploration_fraction=0.6,
-        #             # Replay buffer size (default: 1000000)
-        #             target_update_interval=100,
-        #             # Discount factor (default: 0.99)
-        #             gamma=0.95,
-        #             batch_size=64,
-        #             learning_starts=500,
-        #             tensorboard_log=log_dir,
-        #             verbose=1)
-        # Parameters for the remove link env
         model = DQN("MlpPolicy",
                     env,
                     learning_rate=0.005,
@@ -108,11 +95,24 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, model_path=None
                     target_update_interval=100,
                     # Discount factor (default: 0.99)
                     gamma=0.95,
-                    train_freq=4,
-                    batch_size=256,
+                    batch_size=64,
                     learning_starts=500,
                     tensorboard_log=tensorlog,
                     verbose=1)
+        # Parameters for the remove link env
+        # model = DQN("MlpPolicy",
+        #             env,
+        #             learning_rate=0.005,
+        #             exploration_fraction=0.6,
+        #             # Replay buffer size (default: 1000000)
+        #             target_update_interval=100,
+        #             # Discount factor (default: 0.99)
+        #             gamma=0.95,
+        #             train_freq=4,
+        #             batch_size=256,
+        #             learning_starts=500,
+        #             tensorboard_log=tensorlog,
+        #             verbose=1)
 
         model.learn(total_timesteps=int(50e3),
                     tb_log_name='training', callback=callback)

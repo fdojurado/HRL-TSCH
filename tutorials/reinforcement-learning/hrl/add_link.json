@@ -29,9 +29,7 @@
         "reward_processor": "EmulatedRewardProcessing",
         "max_episode_steps": 7,
         "env": "AddLinkEnv",
-        "run_in_cooja": true,
-        "link_src": 2,
-        "link_dst": 1
+        "run_in_cooja": true
     },
     "performance_metrics": {
         "energy": {
