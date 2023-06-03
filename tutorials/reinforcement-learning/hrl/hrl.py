@@ -70,6 +70,7 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env,mod
         model = DQN.load(model_path)
         # If the buffer path exists, load it
         if os.path.exists(buffer_path):
+            print("Loading replay buffer")
             model.load_replay_buffer(buffer_path)
         env.stop()
         model.set_env(env)
