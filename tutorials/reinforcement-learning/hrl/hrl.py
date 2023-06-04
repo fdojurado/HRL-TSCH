@@ -87,7 +87,7 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env,mod
         if type_of_env == 'add':
             model = DQN("MlpPolicy",
                         env,
-                        learning_rate=0.005,
+                        learning_rate=0.003,
                         exploration_fraction=0.6,
                         # Replay buffer size (default: 1000000)
                         target_update_interval=100,
