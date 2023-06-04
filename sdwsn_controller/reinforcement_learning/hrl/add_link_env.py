@@ -172,6 +172,9 @@ class AddLinkEnv(gym.Env):
         obs = np.append(obs, 0)
         return obs, 1
 
+    def stop(self):
+        self.env_running = False
+
     def reset(self):
         # print("resetting environment")
         # Select the routing protocol to run
