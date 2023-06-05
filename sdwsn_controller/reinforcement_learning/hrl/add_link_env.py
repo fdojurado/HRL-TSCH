@@ -175,6 +175,16 @@ class AddLinkEnv(gym.Env):
     def stop(self):
         self.env_running = False
 
+    def set_link_prime_assignments(self, link_prime_assignments: dict,
+                                   link_prime_min: int, link_prime_max: int):
+        self.link_prime_assignments = link_prime_assignments
+        self.link_prime_min = link_prime_min
+        self.link_prime_max = link_prime_max
+
+    def set_link(self, link: tuple, link_normalized: float):
+        self.link = link
+        self.link_normalized = link_normalized
+
     def reset(self):
         # print("resetting environment")
         # Select the routing protocol to run

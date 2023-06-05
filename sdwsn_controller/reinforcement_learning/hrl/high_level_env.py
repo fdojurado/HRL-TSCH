@@ -21,7 +21,7 @@ import types
 import os
 import random
 
-from stable_baselines3 import PPO
+from stable_baselines3 import DQN
 
 from sdwsn_controller.reinforcement_learning.hrl import common
 from sdwsn_controller.reinforcement_learning.hrl.add_link_env import AddLinkEnv
@@ -30,11 +30,11 @@ from sdwsn_controller.reinforcement_learning.hrl.remove_link_env import RemoveLi
 
 SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 PRE_TRAINED_MODELS_PATH = os.path.normpath(
-    os.path.join(SELF_PATH, "pre_trained"))
+    os.path.join(SELF_PATH, "pre_trained", "DQN"))
 ADD_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "sf_17", "add_link", "new_env", "add.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "add_cooja.zip"))
 RM_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "sf_17", "remove_link", "new_env", "remove.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "remove_cooja.zip"))
 
 action_types = types.SimpleNamespace()
 action_types.ADD_LINK = 0
@@ -48,9 +48,7 @@ class Link:
             # 0 add, 1 remove
             action: int,
             src: int,
-            dst: int,
-            env: object,
-            model: object
+            dst: int
     ) -> None:
         assert isinstance(action, int)
         assert isinstance(src, int)
@@ -58,8 +56,6 @@ class Link:
         self.action = action
         self.src = src
         self.dst = dst
-        self.env = env
-        self.model = model
 
 
 class HighLevelEnv(gym.Env):
@@ -83,52 +79,48 @@ class HighLevelEnv(gym.Env):
         # self.max_ts = max_ts
         self.max_ch = max_ch
         self.max_sf = max_sf
-        # Assign prime number to sensor nodes
-        self.nodes_prime_assignments, self.nodes_min, self.nodes_max = \
-            common.nodes_prime_assignments(self.number_sensors)
-        print(f"nodes_prime_assignments: {self.nodes_prime_assignments}")
+        # list of nodes range (1, self.number_sensors+1)
+        self.nodes = list(range(0, self.number_sensors+1))
+        # Max node id in the nodes list
+        self.max_node_id = max(self.nodes)
+        # Min node id in the nodes list
+        self.min_node_id = min(self.nodes)
         # print(f"remove_link_models_dict: {self.remove_link_models_dict}")
         # Define the actions
+        self.link = None
         self.actions_dict = {}
+        # Add link pre-trained model
+        self.add_link_env = AddLinkEnv(controller=self.controller,
+                                       network=self.network,
+                                       max_ch=self.max_ch,
+                                       max_sf=self.max_sf,
+                                       run_in_cooja=self.run_in_cooja)
+        self.add_link_model = DQN.load(ADD_LINK_MODEL_PATH)
+        self.add_link_env.stop()
+        self.add_link_model.set_env(self.add_link_env)
+        # Remove link pre-trained model
+        self.rm_link_env = RemoveLinkEnv(controller=self.controller,
+                                         network=self.network,
+                                         max_ch=self.max_ch,
+                                         max_sf=self.max_sf,
+                                         run_in_cooja=self.run_in_cooja)
+        self.rm_link_model = DQN.load(RM_LINK_MODEL_PATH)
+        self.rm_link_env.stop()
+        self.rm_link_model.set_env(self.rm_link_env)
         # Generate all possible pairs of positive integers a and b
         pairs = [(2, 1), (3, 2), (3, 1), (4, 3)]
         print(f"pairs: {pairs}")
         # Generate all possible actions
         counter = 0
-        for action in list(action_types.__dict__.values()):
-            for pair in pairs:
-                env = None
-                if (action == action_types.ADD_LINK):
-                    env = AddLinkEnv(controller=self.controller,
-                                     network=self.network,
-                                     max_ch=self.max_ch,
-                                     max_sf=self.max_sf,
-                                     link_src=pair[0],
-                                     link_dst=pair[1],
-                                     run_in_cooja=self.run_in_cooja)
-                    model = PPO.load(
-                        ADD_LINK_MODEL_PATH, custom_objects={'action_space': env.action_space})
-                if (action == action_types.RM_LINK):
-                    env = RemoveLinkEnv(controller=self.controller,
-                                        network=self.network,
-                                        max_ch=self.max_ch,
-                                        max_sf=self.max_sf,
-                                        link_src=pair[0],
-                                        link_dst=pair[1],
-                                        run_in_cooja=self.run_in_cooja)
-                    model = PPO.load(
-                        RM_LINK_MODEL_PATH, custom_objects={'action_space': env.action_space})
-                if env is not None:
-                    self.actions_dict[counter] = Link(action=action,
-                                                      src=pair[0], dst=pair[1],
-                                                      env=env,
-                                                      model=model)
-                    counter += 1
-        #  Add current TSCH schedule action
-        # self.actions_dict[counter] = Link(action=action_types.CURRENT_TSCH_SCHEDULE,
-        #                                   src=0, dst=0,
-        #                                   env=None,
-        #                                   model=None)
+        for pair in pairs:
+            # For each pair we create an action:
+            # add link and remove link
+            self.actions_dict[counter] = Link(action=action_types.ADD_LINK,
+                                              src=pair[0], dst=pair[1])
+            counter += 1
+            self.actions_dict[counter] = Link(action=action_types.RM_LINK,
+                                              src=pair[0], dst=pair[1])
+            counter += 1
         for key, value in self.actions_dict.items():
             print(
                 f"key: {key}, value: {value.action}, {value.src}, {value.dst}")
@@ -141,116 +133,122 @@ class HighLevelEnv(gym.Env):
         # normalized reliability
         self.n_observations = (self.number_sensors+1) * \
             (self.number_sensors+1) + \
-            (self.max_ch * self.max_sf)*(self.number_sensors+1)+6
-        self.observation_space = spaces.Box(low=0, high=1,
+            (self.max_ch * self.max_sf)+6
+        self.observation_space = spaces.Box(low=-1, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
     def step(self, action: int):
         reward = 0
-        done = False
         # Action type
         action_type = self.actions_dict[action].action
         # Link to be added or removed
         src = self.actions_dict[action].src
         dst = self.actions_dict[action].dst
+        # Set the link in the low level environment
+        # Also normalize the link
+        link = (src, dst)
+        if link not in self.link_prime_assignments:
+            print(f"link {link} not in link_prime_assignments")
+            link_aux = (link[1], link[0])
+            link_normalized = common.normalize(
+                self.link_prime_assignments[link_aux],
+                self.link_prime_max,
+                self.link_prime_min)
+        else:
+            link_normalized = common.normalize(
+                self.link_prime_assignments[link],
+                self.link_prime_max,
+                self.link_prime_min)
         # Get the action node class
         src_node = self.network.nodes_get(src)
         dst_node = self.network.nodes_get(dst)
-        # Get the action environment
-        env = self.actions_dict[action].env
-        # Get the action model
-        model = self.actions_dict[action].model
-        # print(
-        #     f"action #: {action} action type: {action_type} src: {src} dst: {dst}")
+        self.controller.network.tsch_print()
+        print(
+            f"action #: {action} action type: {action_type} src: {src} dst: {dst}")
         match action_type:
             case action_types.ADD_LINK:
                 # Check if the link exist in the routing table,
                 # otherwise we penalize
                 if not self.network.routes_link_exist(src=src_node,
                                                       dst=dst_node):
-                    # print(
-                    #     f"link {src} -> {dst} does not exist in routing table")
-                    reward -= 1
-                    obs, _ = self.get_obs()
-                    return obs, reward, True, {}
-                # reward += 1
+                    print(
+                        f"link {src} -> {dst} does not exist in routing table")
+                    obs = self.get_obs()
+                    return obs, -1, True, {}
                 # Before adding the link, we make sure that there exists
                 # at least one available timeslot in schedule of src and dst
                 ts_avail = common.get_timeslots_available(
                     src=src_node, dst=dst_node, max_sf=self.max_sf)
                 if (not np.any(ts_avail)):
-                    # print(
-                    #     f"link {src} -> {dst} does not have available timeslots")
-                    reward -= 1
-                    obs, _ = self.get_obs()
-                    return obs, reward, True, {}
-                # reward += 1
-                # print(f"adding link {src} -> {dst}")
+                    print(
+                        f"link {src} -> {dst} does not have available timeslots")
+                    obs = self.get_obs()
+                    return obs, -1, True, {}
+                print(f"adding link {src} -> {dst}")
+                # Set the link to the low level environment
+                self.add_link_env.set_link(
+                    link=link, link_normalized=link_normalized)
                 # self.controller.network.tsch_print()
-                obs, _ = env.get_obs()
+                obs, _ = self.add_link_env.get_obs()
                 # print(f"obs: {obs}, len: {obs.size}")
-                action, _ = model.predict(obs, deterministic=True)
+                action, _ = self.add_link_model.predict(
+                    obs, deterministic=True)
                 # print(f"Action: {action}")
-                action_obs, action_reward, action_done, action_info = env.step(
-                    int(action))
-                # print(
-                #     f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+                action_obs, action_reward, action_done, action_info = \
+                    self.add_link_env.step(int(action))
+                print(
+                    f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
             case action_types.RM_LINK:
                 # self.controller.network.tsch_print()
                 # Before removing the link, we make sure that there exists
                 # at least two available timeslots in schedule of src and dst
                 if src_node.tsch_links_to_destination(dst_node.id) < 2:
-                    # print(
-                    #     f"link {src} -> {dst} does not have at least two available timeslots")
-                    reward -= 1
-                    obs, _ = self.get_obs()
-                    return obs, reward, True, {}
-                # reward += 2
-                # print(f"removing link {src} -> {dst}")
-                obs, _ = env.get_obs()
+                    print(
+                        f"link {src} -> {dst} does not have at least two available timeslots")
+                    obs = self.get_obs()
+                    return obs, -1, True, {}
+                print(f"removing link {src} -> {dst}")
+                # Set the link to the low level environment
+                self.rm_link_env.set_link(
+                    link=link, link_normalized=link_normalized)
+                obs, _ = self.rm_link_env.get_obs()
                 # print(f"obs: {obs}, len: {obs.size}")
-                action, _ = model.predict(obs, deterministic=True)
+                action, _ = self.rm_link_model.predict(
+                    obs, deterministic=True)
                 # print(f"Action: {action}")
-                action_obs, action_reward, action_done, action_info = env.step(
-                    int(action))
-                # print(
-                #     f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
-            # case action_types.CURRENT_TSCH_SCHEDULE:
-            #     reward += 2
-            #     # print("current TSCH schedule")
-            #     # self.controller.network.tsch_print()
-            #     if self.run_in_cooja:
-            #         # print(f"run in cooja")
-            #         # Send the entire TSCH schedule
-            #         self.controller.send_tsch_schedules()
-            #         # Wait for the network to settle
-            #         self.controller.wait()
-            #     _, action_reward = self.get_obs()
-            #     action_info = {}
-        # Get the new observations
-        new_obs, _ = self.get_obs()
+                action_obs, action_reward, action_done, action_info = \
+                    self.rm_link_env.step(int(action))
+                print(
+                    f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+        new_obs = self.get_obs()
         # print(f" new reward: {reward_obs}, action reward: {action_reward}")
         reward = action_reward
-        # print(
-        #     f"obs: {new_obs}, len: {new_obs.size}, reward: {reward}, info: {action_info}, done: {action_done}")
-        return new_obs, reward, False, action_info
+        # We are done when we reach the maximum number of steps or
+        # when low level environment reward is -1 and done is True
+        done = action_done and action_reward == -1
+        return new_obs, reward, done, action_info
 
     def get_obs(self):
         # Get routing matrix
-        nodes_obs = common.get_obs_all_nodes(network=self.network,
-                                             max_ch=self.max_ch,
-                                             max_sf=self.max_sf,
-                                             min_value=self.nodes_min,
-                                             max_value=self.nodes_max,
-                                             nodes_prime_assignments=self.nodes_prime_assignments)
-        # print(f"routing_obs: {nodes_obs}")
+        routing_matrix = common.get_route_obs(
+            network=self.network,
+            number_sensors=len(self.nodes),
+            link_prime_assignments=self.link_prime_assignments,
+            link_prime_min=self.link_prime_min,
+            link_prime_max=self.link_prime_max)
         # Append the overall TSCH schedule occupation
-        tsch_obs = common.get_tsch_schedules(
-            network=self.network, max_ch=self.max_ch, max_sf=self.max_sf)
-        obs = np.append(nodes_obs, tsch_obs)
+        tsch_matrix = common.get_tsch_schedules(
+            network=self.network,
+            max_ch=self.max_ch,
+            max_sf=self.max_sf,
+            link_prime_assignments=self.link_prime_assignments,
+            link_prime_min=self.link_prime_min,
+            link_prime_max=self.link_prime_max)
+        # Append the routing and TSCH schedules
+        obs = np.append(routing_matrix, tsch_matrix)
         # Get user requirements
         user_req_obs = np.array(self.controller.user_requirements).flatten()
-        # print(f"user_req_obs: {user_req_obs}")
+        # Append user requirements
         obs = np.append(obs, user_req_obs)
         # Get metrics
         # We now save the observations with reward None
@@ -259,7 +257,10 @@ class HighLevelEnv(gym.Env):
         obs = np.append(obs, metrics['power_normalized'])
         obs = np.append(obs, metrics['delay_normalized'])
         obs = np.append(obs, metrics['pdr_mean'])
-        return obs, metrics['reward']
+        return obs
+
+    def stop(self):
+        self.env_running = False
 
     def reset(self):
         # print("resetting environment")
@@ -276,6 +277,21 @@ class HighLevelEnv(gym.Env):
             self.controller.wait()
         # We get the network links, useful when calculating the routing
         G = self.controller.get_network_links()
+        # Set link prime numbers
+        self.link_prime_assignments, \
+            self.link_prime_min, self.link_prime_max = \
+            common.links_prime_assignments(
+                G.edges)
+        # Low level link prime assignments
+        self.add_link_env.set_link_prime_assignments(
+            link_prime_assignments=self.link_prime_assignments,
+            link_prime_min=self.link_prime_min,
+            link_prime_max=self.link_prime_max)
+        # Low level link prime assignments
+        self.rm_link_env.set_link_prime_assignments(
+            link_prime_assignments=self.link_prime_assignments,
+            link_prime_min=self.link_prime_min,
+            link_prime_max=self.link_prime_max)
         # Run the ShortestPath algorithm with the current links
         self.paths = self.controller.compute_routes(G)
         # Set the initial SF size, this has to be greater that the # sensors
@@ -295,9 +311,9 @@ class HighLevelEnv(gym.Env):
             # Wait for the network to settle
             self.controller.wait()
             # Get the observations
-            obs, _ = self.get_obs()
+            obs = self.get_obs()
             return obs
-        obs, _ = self.get_obs()
+        obs = self.get_obs()
         return obs
 
     def render(self, mode='console'):

@@ -59,7 +59,7 @@ CONFIG_FILE = os.path.normpath(os.path.join(
 #     PRE_TRAINED_PATH, "sf_17", "high_level", "model.zip"))
 
 
-def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env,model_path=None):
+def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, model_path=None):
     """
     Just use the DQN algorithm.
     """
@@ -99,6 +99,21 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env,mod
                         verbose=1)
         # Parameters for the remove link env
         if type_of_env == 'remove':
+            model = DQN("MlpPolicy",
+                        env,
+                        learning_rate=0.005,
+                        exploration_fraction=0.6,
+                        # Replay buffer size (default: 1000000)
+                        target_update_interval=100,
+                        # Discount factor (default: 0.99)
+                        gamma=0.95,
+                        train_freq=4,
+                        batch_size=256,
+                        learning_starts=500,
+                        tensorboard_log=tensorlog,
+                        verbose=1)
+        # Parameters for the high level env
+        if type_of_env == 'high_level':
             model = DQN("MlpPolicy",
                         env,
                         learning_rate=0.005,
@@ -259,7 +274,8 @@ if __name__ == '__main__':
                         help='Contiki source code')
     parser.add_argument('--cooja', action='store_true',
                         help='Run in Cooja')
-    parser.add_argument('--env', '--action', choices=['add', 'remove'], help='Specify the type of environment')
+    parser.add_argument('--env', '--action', choices=[
+                        'add', 'remove', "high_level"], help='Specify the type of environment')
     args = parser.parse_args()
     main(argparse=args)
     sys.exit(0)
