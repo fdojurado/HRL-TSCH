@@ -146,9 +146,11 @@ class HighLevelEnv(gym.Env):
         dst = self.actions_dict[action].dst
         # Set the link in the low level environment
         # Also normalize the link
+        # TODO: Move this to reset as it is not necessary to do it
+        # in every step
         link = (src, dst)
         if link not in self.link_prime_assignments:
-            print(f"link {link} not in link_prime_assignments")
+            # print(f"link {link} not in link_prime_assignments")
             link_aux = (link[1], link[0])
             link_normalized = common.normalize(
                 self.link_prime_assignments[link_aux],
@@ -162,17 +164,17 @@ class HighLevelEnv(gym.Env):
         # Get the action node class
         src_node = self.network.nodes_get(src)
         dst_node = self.network.nodes_get(dst)
-        self.controller.network.tsch_print()
-        print(
-            f"action #: {action} action type: {action_type} src: {src} dst: {dst}")
+        # self.controller.network.tsch_print()
+        # print(
+        #     f"action #: {action} action type: {action_type} src: {src} dst: {dst}")
         match action_type:
             case action_types.ADD_LINK:
                 # Check if the link exist in the routing table,
                 # otherwise we penalize
                 if not self.network.routes_link_exist(src=src_node,
                                                       dst=dst_node):
-                    print(
-                        f"link {src} -> {dst} does not exist in routing table")
+                    # print(
+                    #     f"link {src} -> {dst} does not exist in routing table")
                     obs = self.get_obs()
                     return obs, -1, True, {}
                 # Before adding the link, we make sure that there exists
@@ -180,11 +182,11 @@ class HighLevelEnv(gym.Env):
                 ts_avail = common.get_timeslots_available(
                     src=src_node, dst=dst_node, max_sf=self.max_sf)
                 if (not np.any(ts_avail)):
-                    print(
-                        f"link {src} -> {dst} does not have available timeslots")
+                    # print(
+                    #     f"link {src} -> {dst} does not have available timeslots")
                     obs = self.get_obs()
                     return obs, -1, True, {}
-                print(f"adding link {src} -> {dst}")
+                # print(f"adding link {src} -> {dst}")
                 # Set the link to the low level environment
                 self.add_link_env.set_link(
                     link=link, link_normalized=link_normalized)
@@ -196,18 +198,18 @@ class HighLevelEnv(gym.Env):
                 # print(f"Action: {action}")
                 action_obs, action_reward, action_done, action_info = \
                     self.add_link_env.step(int(action))
-                print(
-                    f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+                # print(
+                #     f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
             case action_types.RM_LINK:
                 # self.controller.network.tsch_print()
                 # Before removing the link, we make sure that there exists
                 # at least two available timeslots in schedule of src and dst
                 if src_node.tsch_links_to_destination(dst_node.id) < 2:
-                    print(
-                        f"link {src} -> {dst} does not have at least two available timeslots")
+                    # print(
+                    #     f"link {src} -> {dst} does not have at least two available timeslots")
                     obs = self.get_obs()
                     return obs, -1, True, {}
-                print(f"removing link {src} -> {dst}")
+                # print(f"removing link {src} -> {dst}")
                 # Set the link to the low level environment
                 self.rm_link_env.set_link(
                     link=link, link_normalized=link_normalized)
@@ -218,8 +220,8 @@ class HighLevelEnv(gym.Env):
                 # print(f"Action: {action}")
                 action_obs, action_reward, action_done, action_info = \
                     self.rm_link_env.step(int(action))
-                print(
-                    f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+                # print(
+                #     f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
         new_obs = self.get_obs()
         # print(f" new reward: {reward_obs}, action reward: {action_reward}")
         reward = action_reward
