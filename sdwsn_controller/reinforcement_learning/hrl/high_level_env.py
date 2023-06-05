@@ -32,9 +32,9 @@ SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 PRE_TRAINED_MODELS_PATH = os.path.normpath(
     os.path.join(SELF_PATH, "pre_trained", "DQN"))
 ADD_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "add_cooja.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "add_no_cooja.zip"))
 RM_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "remove_cooja.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "remove_no_cooja.zip"))
 
 action_types = types.SimpleNamespace()
 action_types.ADD_LINK = 0
