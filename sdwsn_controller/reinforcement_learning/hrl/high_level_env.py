@@ -69,6 +69,7 @@ class HighLevelEnv(gym.Env):
             **kwargs
     ) -> None:
         super(HighLevelEnv, self).__init__()
+        self.prev_obs = None
         self.run_in_cooja = kwargs.get('run_in_cooja')
         # Variable to control the environment initialization
         self.env_running = False
@@ -94,7 +95,7 @@ class HighLevelEnv(gym.Env):
                                        network=self.network,
                                        max_ch=self.max_ch,
                                        max_sf=self.max_sf,
-                                       run_in_cooja=self.run_in_cooja)
+                                       run_in_cooja=False)
         self.add_link_model = DQN.load(ADD_LINK_MODEL_PATH)
         self.add_link_env.stop()
         self.add_link_model.set_env(self.add_link_env)
@@ -103,7 +104,7 @@ class HighLevelEnv(gym.Env):
                                          network=self.network,
                                          max_ch=self.max_ch,
                                          max_sf=self.max_sf,
-                                         run_in_cooja=self.run_in_cooja)
+                                         run_in_cooja=False)
         self.rm_link_model = DQN.load(RM_LINK_MODEL_PATH)
         self.rm_link_env.stop()
         self.rm_link_model.set_env(self.rm_link_env)
@@ -133,7 +134,7 @@ class HighLevelEnv(gym.Env):
         # normalized reliability
         self.n_observations = (self.number_sensors+1) * \
             (self.number_sensors+1) + \
-            (self.max_ch * self.max_sf)+6
+            (self.max_ch * self.max_sf)+3
         self.observation_space = spaces.Box(low=-1, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
@@ -175,7 +176,7 @@ class HighLevelEnv(gym.Env):
                                                       dst=dst_node):
                     # print(
                     #     f"link {src} -> {dst} does not exist in routing table")
-                    obs = self.get_obs()
+                    obs, _ = self.get_obs()
                     return obs, -1, True, {}
                 # Before adding the link, we make sure that there exists
                 # at least one available timeslot in schedule of src and dst
@@ -184,22 +185,23 @@ class HighLevelEnv(gym.Env):
                 if (not np.any(ts_avail)):
                     # print(
                     #     f"link {src} -> {dst} does not have available timeslots")
-                    obs = self.get_obs()
+                    obs, _ = self.get_obs()
                     return obs, -1, True, {}
                 # print(f"adding link {src} -> {dst}")
                 # Set the link to the low level environment
                 self.add_link_env.set_link(
                     link=link, link_normalized=link_normalized)
                 # self.controller.network.tsch_print()
-                obs, _ = self.add_link_env.get_obs()
+                if self.prev_obs is None:
+                    self.prev_obs, _ = self.add_link_env.get_obs()
                 # print(f"obs: {obs}, len: {obs.size}")
                 action, _ = self.add_link_model.predict(
-                    obs, deterministic=True)
+                    self.prev_obs, deterministic=True)
                 # print(f"Action: {action}")
-                action_obs, action_reward, action_done, action_info = \
+                self.prev_obs, action_reward, action_done, action_info = \
                     self.add_link_env.step(int(action))
                 # print(
-                #     f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+                #     f"Action -> obs: {self.prev_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
             case action_types.RM_LINK:
                 # self.controller.network.tsch_print()
                 # Before removing the link, we make sure that there exists
@@ -207,22 +209,23 @@ class HighLevelEnv(gym.Env):
                 if src_node.tsch_links_to_destination(dst_node.id) < 2:
                     # print(
                     #     f"link {src} -> {dst} does not have at least two available timeslots")
-                    obs = self.get_obs()
+                    obs, _ = self.get_obs()
                     return obs, -1, True, {}
                 # print(f"removing link {src} -> {dst}")
                 # Set the link to the low level environment
                 self.rm_link_env.set_link(
                     link=link, link_normalized=link_normalized)
-                obs, _ = self.rm_link_env.get_obs()
+                if self.prev_obs is None:
+                    self.prev_obs, _ = self.rm_link_env.get_obs()
                 # print(f"obs: {obs}, len: {obs.size}")
                 action, _ = self.rm_link_model.predict(
-                    obs, deterministic=True)
+                    self.prev_obs, deterministic=True)
                 # print(f"Action: {action}")
-                action_obs, action_reward, action_done, action_info = \
+                self.prev_obs, action_reward, action_done, action_info = \
                     self.rm_link_env.step(int(action))
                 # print(
-                #     f"Action -> obs: {action_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
-        new_obs = self.get_obs()
+                #     f"Action -> obs: {self.prev_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+        new_obs, reward = self.get_obs()
         # print(f" new reward: {reward_obs}, action reward: {action_reward}")
         reward = action_reward
         # We are done when we reach the maximum number of steps or
@@ -256,10 +259,10 @@ class HighLevelEnv(gym.Env):
         # We now save the observations with reward None
         metrics = common.get_reward(controller=self.controller)
         # print(f"metrics: {metrics}")
-        obs = np.append(obs, metrics['power_normalized'])
-        obs = np.append(obs, metrics['delay_normalized'])
-        obs = np.append(obs, metrics['pdr_mean'])
-        return obs
+        # obs = np.append(obs, metrics['power_normalized'])
+        # obs = np.append(obs, metrics['delay_normalized'])
+        # obs = np.append(obs, metrics['pdr_mean'])
+        return obs, metrics['reward']
 
     def stop(self):
         self.env_running = False
@@ -313,9 +316,9 @@ class HighLevelEnv(gym.Env):
             # Wait for the network to settle
             self.controller.wait()
             # Get the observations
-            obs = self.get_obs()
+            obs, _ = self.get_obs()
             return obs
-        obs = self.get_obs()
+        obs, _ = self.get_obs()
         return obs
 
     def render(self, mode='console'):
