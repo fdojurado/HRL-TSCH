@@ -32,9 +32,9 @@ SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 PRE_TRAINED_MODELS_PATH = os.path.normpath(
     os.path.join(SELF_PATH, "pre_trained", "DQN"))
 ADD_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "add_no_cooja.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "add_no_cooja_reduce_obs.zip"))
 RM_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "remove_no_cooja.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "remove_no_cooja_reduce_obs.zip"))
 
 action_types = types.SimpleNamespace()
 action_types.ADD_LINK = 0
@@ -225,9 +225,19 @@ class HighLevelEnv(gym.Env):
                     self.rm_link_env.step(int(action))
                 # print(
                 #     f"Action -> obs: {self.prev_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
-        new_obs, reward = self.get_obs()
-        # print(f" new reward: {reward_obs}, action reward: {action_reward}")
-        reward = action_reward
+        if self.run_in_cooja:
+            # Send the entire TSCH schedule
+            self.controller.send_tsch_schedules()
+            # Wait for the network to settle
+            self.controller.wait()
+            # Get the observations
+            new_obs, reward_high_level = self.get_obs()
+            # We add the reward of the action
+            reward = reward_high_level
+        else:
+            new_obs, _ = self.get_obs()
+            # print(f" new reward: {reward_obs}, action reward: {action_reward}")
+            reward = action_reward
         # We are done when we reach the maximum number of steps or
         # when low level environment reward is -1 and done is True
         done = action_done and action_reward == -1
