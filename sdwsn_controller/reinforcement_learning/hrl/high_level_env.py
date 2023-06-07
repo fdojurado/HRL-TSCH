@@ -30,11 +30,11 @@ from sdwsn_controller.reinforcement_learning.hrl.remove_link_env import RemoveLi
 
 SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 PRE_TRAINED_MODELS_PATH = os.path.normpath(
-    os.path.join(SELF_PATH, "pre_trained", "DQN"))
+    os.path.join(SELF_PATH, "pre_trained"))
 ADD_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "add_no_cooja_reduce_obs.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "add.zip"))
 RM_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "remove_no_cooja_reduce_obs.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "remove.zip"))
 
 action_types = types.SimpleNamespace()
 action_types.ADD_LINK = 0
@@ -134,7 +134,7 @@ class HighLevelEnv(gym.Env):
         # normalized reliability
         self.n_observations = (self.number_sensors+1) * \
             (self.number_sensors+1) + \
-            (self.max_ch * self.max_sf)+3
+            (self.max_ch * self.max_sf)+6
         self.observation_space = spaces.Box(low=-1, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
@@ -269,9 +269,9 @@ class HighLevelEnv(gym.Env):
         # We now save the observations with reward None
         metrics = common.get_reward(controller=self.controller)
         # print(f"metrics: {metrics}")
-        # obs = np.append(obs, metrics['power_normalized'])
-        # obs = np.append(obs, metrics['delay_normalized'])
-        # obs = np.append(obs, metrics['pdr_mean'])
+        obs = np.append(obs, metrics['power_normalized'])
+        obs = np.append(obs, metrics['delay_normalized'])
+        obs = np.append(obs, metrics['pdr_mean'])
         return obs, metrics['reward']
 
     def stop(self):

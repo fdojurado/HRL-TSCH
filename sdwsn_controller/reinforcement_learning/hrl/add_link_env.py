@@ -78,7 +78,7 @@ class AddLinkEnv(gym.Env):
         # normalized power consumption, normalized delay, and
         # normalized reliability
         self.n_observations = self.max_ch * self.max_sf * 3 + \
-            (self.number_sensors+1)*(self.number_sensors+1) + 3 + 1
+            (self.number_sensors+1)*(self.number_sensors+1) + 6 + 1
         self.observation_space = spaces.Box(low=-1, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
@@ -163,13 +163,13 @@ class AddLinkEnv(gym.Env):
         if self.run_in_cooja:
             metrics = common.get_reward(controller=self.controller)
             # print(f"metrics: {metrics}")
-            # obs = np.append(obs, metrics['power_normalized'])
-            # obs = np.append(obs, metrics['delay_normalized'])
-            # obs = np.append(obs, metrics['pdr_mean'])
+            obs = np.append(obs, metrics['power_normalized'])
+            obs = np.append(obs, metrics['delay_normalized'])
+            obs = np.append(obs, metrics['pdr_mean'])
             return obs, metrics['reward']
-        # obs = np.append(obs, 0)
-        # obs = np.append(obs, 0)
-        # obs = np.append(obs, 0)
+        obs = np.append(obs, 0)
+        obs = np.append(obs, 0)
+        obs = np.append(obs, 0)
         return obs, 1
 
     def stop(self):
