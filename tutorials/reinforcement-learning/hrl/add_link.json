@@ -26,7 +26,7 @@
         "port": 60001
     },
     "reinforcement_learning": {
-        "reward_processor": "EmulatedRewardProcessing",
+        "reward_processor": "HierarchicalRLRewardProcessing",
         "max_episode_steps": 7,
         "env": "AddLinkEnv",
         "run_in_cooja": true

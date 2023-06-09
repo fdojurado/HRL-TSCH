@@ -119,19 +119,8 @@ class RemoveLinkEnv(gym.Env):
         src.tsch_remove_link(ch=ch, ts=ts)
         # Remove Rx slot
         dst.tsch_remove_link(ch=ch, ts=ts)
-        if self.run_in_cooja:
-            # All good, we can now run the simulation
-            # Send the entire TSCH schedule
-            self.controller.send_tsch_schedules()
-            # Wait for the network to settle
-            self.controller.wait()
-            # Get the new observations
-            obs, new_reward = self.get_obs()
-            # We add the reward from the observations
-            reward = new_reward
-        else:
-            reward = 1
-            obs, _ = self.get_obs()
+        #  Get the observations and reward
+        obs, reward = self.get_obs()
         info = {}
         # We end the episode if there is only one more slot
         # to dst in the TSCH schedule
@@ -157,18 +146,12 @@ class RemoveLinkEnv(gym.Env):
         # Attach the link to remove
         obs = np.append(obs, self.link_normalized)
         # Get metrics
-        # We now save the observations with reward None
-        if self.run_in_cooja:
-            metrics = common.get_reward(controller=self.controller)
-            # print(f"metrics: {metrics}")
-            obs = np.append(obs, metrics['power_normalized'])
-            obs = np.append(obs, metrics['delay_normalized'])
-            obs = np.append(obs, metrics['pdr_mean'])
-            return obs, metrics['reward']
-        obs = np.append(obs, 0)
-        obs = np.append(obs, 0)
-        obs = np.append(obs, 0)
-        return obs, 1
+        # We now save the observations with reward
+        metrics = common.get_reward(controller=self.controller)
+        obs = np.append(obs, metrics['power_normalized'])
+        obs = np.append(obs, metrics['delay_normalized'])
+        obs = np.append(obs, metrics['reliability_normalized'])
+        return obs, metrics['reward']
 
     def stop(self):
         self.env_running = False
@@ -233,20 +216,9 @@ class RemoveLinkEnv(gym.Env):
         # We now set the TSCH schedules for the current routing
         self.controller.compute_tsch_schedule(
             self.paths, self.max_sf, link=self.link, num_links=7)
-        # self.network.tsch_print()
-        if self.run_in_cooja:
-            # We now set and save the user requirements
-            self.controller.user_requirements = random.choice(
-                common.user_requirements.ALL)
-            # Send the entire routes
-            self.controller.send_routes()
-            # Send the entire TSCH schedule
-            self.controller.send_tsch_schedules()
-            # Wait for the network to settle
-            self.controller.wait()
-            # Get the observations
-            obs, _ = self.get_obs()
-            return obs
+        # We now set and save the user requirements
+        self.controller.user_requirements = random.choice(
+            common.user_requirements.ALL)
         obs, _ = self.get_obs()
         return obs
 

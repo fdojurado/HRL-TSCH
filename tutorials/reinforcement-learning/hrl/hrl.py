@@ -93,11 +93,11 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
                         target_update_interval=100,
                         # Discount factor (default: 0.99)
                         gamma=0.95,
-                        batch_size=64,
-                        learning_starts=500,
+                        batch_size=128,
+                        learning_starts=10000,
                         tensorboard_log=tensorlog,
                         verbose=1)
-            model.learn(total_timesteps=int(50e3),
+            model.learn(total_timesteps=int(200e3),
                         tb_log_name='training', callback=callback)
         # Parameters for the remove link env
         if type_of_env == 'remove':
@@ -111,10 +111,10 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
                         gamma=0.95,
                         train_freq=4,
                         batch_size=256,
-                        learning_starts=500,
+                        learning_starts=10000,
                         tensorboard_log=tensorlog,
                         verbose=1)
-            model.learn(total_timesteps=int(50e3),
+            model.learn(total_timesteps=int(200e3),
                         tb_log_name='training', callback=callback)
         # Parameters for the high level env
         if type_of_env == 'high_level':

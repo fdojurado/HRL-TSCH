@@ -225,19 +225,19 @@ class HighLevelEnv(gym.Env):
                     self.rm_link_env.step(int(action))
                 # print(
                 #     f"Action -> obs: {self.prev_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
-        if self.run_in_cooja:
-            # Send the entire TSCH schedule
-            self.controller.send_tsch_schedules()
-            # Wait for the network to settle
-            self.controller.wait()
-            # Get the observations
-            new_obs, reward_high_level = self.get_obs()
-            # We add the reward of the action
-            reward = reward_high_level
-        else:
-            new_obs, _ = self.get_obs()
-            # print(f" new reward: {reward_obs}, action reward: {action_reward}")
-            reward = action_reward
+        # if self.run_in_cooja:
+        #     # Send the entire TSCH schedule
+        #     self.controller.send_tsch_schedules()
+        #     # Wait for the network to settle
+        #     self.controller.wait()
+        #     # Get the observations
+        #     new_obs, reward_high_level = self.get_obs()
+        #     # We add the reward of the action
+        #     reward = reward_high_level
+        # else:
+        new_obs, _ = self.get_obs()
+        # print(f" new reward: {reward_obs}, action reward: {action_reward}")
+        reward = action_reward
         # We are done when we reach the maximum number of steps or
         # when low level environment reward is -1 and done is True
         done = action_done and action_reward == -1
@@ -271,7 +271,7 @@ class HighLevelEnv(gym.Env):
         # print(f"metrics: {metrics}")
         obs = np.append(obs, metrics['power_normalized'])
         obs = np.append(obs, metrics['delay_normalized'])
-        obs = np.append(obs, metrics['pdr_mean'])
+        obs = np.append(obs, metrics['reliability_normalized'])
         return obs, metrics['reward']
 
     def stop(self):
@@ -311,23 +311,15 @@ class HighLevelEnv(gym.Env):
         self.paths = self.controller.compute_routes(G)
         # Set the initial SF size, this has to be greater that the # sensors
         # We now set the TSCH schedules for the current routing
+        # Randomly select the number of links to add
+        num_links = random.randint(1, 7)
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, num_links=3)
+            self.paths, self.max_sf, num_links=num_links)
         # self.network.tsch_print()
         # We now set and save the user requirements
-        if self.run_in_cooja:
-            # We now set and save the user requirements
-            self.controller.user_requirements = random.choice(
-                common.user_requirements.ALL)
-            # Send the entire routes
-            self.controller.send_routes()
-            # Send the entire TSCH schedule
-            self.controller.send_tsch_schedules()
-            # Wait for the network to settle
-            self.controller.wait()
-            # Get the observations
-            obs, _ = self.get_obs()
-            return obs
+        # We now set and save the user requirements
+        self.controller.user_requirements = random.choice(
+            common.user_requirements.ALL)
         obs, _ = self.get_obs()
         return obs
 

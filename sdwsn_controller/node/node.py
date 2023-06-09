@@ -22,8 +22,10 @@ from sdwsn_controller.neighbors.neighbor import NeighborTable, Neighbor
 from sdwsn_controller.performance_metrics.energy import EnergySamples
 from sdwsn_controller.performance_metrics.delay import DelaySamples
 from sdwsn_controller.performance_metrics.pdr import PDRSamples
-from sdwsn_controller.routing.route import RoutingTable
+from sdwsn_controller.routing.route import RoutingTable, Route
 from sdwsn_controller.tsch.schedule import TSCHScheduleTable, TSCHSchedule
+
+from sdwsn_controller.tsch.schedule import cell_type
 
 logger = logging.getLogger(f'main.{__name__}')
 
@@ -106,6 +108,30 @@ class Node():
     def delay_clear(self):
         self.delay.clear()
 
+    def delay_probability_packet_generation(self, sf_size: int) -> float:
+        return 1/sf_size
+
+    def delay_probability_distribution(self, sf_size: int) -> float:
+        #  Sum of probabilities of all delays for the worst case scenario
+        worst_case_delay = self.delay_worst_case(sf_size=sf_size)
+        prob_pkt_generation = self.delay_probability_packet_generation(
+            sf_size=sf_size)
+        # print(f"Worst case delay: {worst_case_delay}")
+        sum_prob = 0
+        for i in range(worst_case_delay):
+            prob = prob_pkt_generation * (sf_size - i)
+            # print(f"Probability of delay {i}: {prob}")
+            sum_prob += prob
+        # print(f"Sum of probabilities: {sum_prob}")
+        return sum_prob
+
+    def delay_worst_case(self, sf_size: int) -> int:
+        # The worst case delay at packet generation
+        # is the maximum number of timeslots between redundant transmissions
+        # if exists, or the number of timeslots in the slotframe
+        # if there are no redundant transmissions
+        return self.tsch_max_timeslots_between_redundant_transmissions(sf_size=sf_size)
+
     # ---------------------------------------------------------------------------
 
     def pdr_add(self, seq):
@@ -137,6 +163,10 @@ class Node():
 
     def routes_get(self):
         return self.routes.routes
+
+    # Get route to destination dst_id
+    def route_get_dst(self, dst_id: int) -> Route | None:
+        return self.routes.get_route(destination_id=dst_id)
 
     # ---------------------------------------------------------------------------
 
@@ -177,6 +207,31 @@ class Node():
 
     def tsch_clear(self):
         self.tsch_schedules.clear()
+
+    # Get the maximum number of timeslots between redundant transmissions
+    # if exists, or the number of timeslots in the slotframe
+    # if there are no redundant transmissions
+    def tsch_max_timeslots_between_redundant_transmissions(self, sf_size: int) -> int:
+        timeslots = []
+        for schedule in self.tsch_schedules.tsch_schedules.values():
+            if schedule.schedule_type == cell_type.UC_TX:
+                timeslots.append(schedule.ts)
+        # Order the timeslots
+        timeslots.sort()
+        # print(f"Timeslots: {timeslots}, size {len(timeslots)}")
+        if len(timeslots) < 2:
+            return sf_size
+        max_timeslots = 0
+        for i in range(len(timeslots)):
+            if i == 0:
+                diff = timeslots[i] - timeslots[-1] + sf_size
+            else:
+                diff = timeslots[i] - timeslots[i-1]
+            if diff > max_timeslots:
+                max_timeslots = diff
+        # print(
+        #     f"Max timeslots between redundant transmissions: {max_timeslots}")
+        return max_timeslots
 
     # ---------------------------------------------------------------------------
 

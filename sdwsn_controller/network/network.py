@@ -162,6 +162,19 @@ class Network:
             routes[node] = node.routes_get()
         return routes
 
+    # Get path from src to dst
+    def routes_get_path(self, src: Node, dst: Node) -> List[Node]:
+        path = []
+        while src is not None:
+            path.append(src)
+            if src.id == dst.id:
+                break
+            nxt_hop = src.route_get_dst(dst_id=dst.id)
+            if nxt_hop is None:
+                break
+            src = self.nodes_get(nxt_hop.nexthop_id)
+        return path
+
     def routes_link_exist(self, src: Node, dst: Node) -> bool:
         routes_array = []
         for node, routes in self.routes_get().items():

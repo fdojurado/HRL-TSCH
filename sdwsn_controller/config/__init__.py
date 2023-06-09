@@ -19,6 +19,7 @@ from sdwsn_controller.sink_communication.sink_serial import SinkSerial
 from sdwsn_controller.reinforcement_learning.reward_processing \
     import EmulatedRewardProcessing
 from sdwsn_controller.reinforcement_learning.numerical_reward_processing import NumericalRewardProcessing
+from sdwsn_controller.reinforcement_learning.hrl_reward_processing import HierarchicalRLRewardProcessing
 from sdwsn_controller.config.performance_metrics import \
     PERFORMANCEMETRICSConfig
 from sdwsn_controller.config.reinforcement_learning import REINFORCEMENTLEARNINGConfig
@@ -49,7 +50,8 @@ from pathlib import Path
 
 REWARD_PROCESSORS = {
     'EmulatedRewardProcessing': EmulatedRewardProcessing,
-    "NumericalRewardProcessing": NumericalRewardProcessing
+    "NumericalRewardProcessing": NumericalRewardProcessing,
+    "HierarchicalRLRewardProcessing": HierarchicalRLRewardProcessing
 }
 
 SINK_COMMUNICATION = {
