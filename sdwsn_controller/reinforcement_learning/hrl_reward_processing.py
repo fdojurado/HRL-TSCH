@@ -82,9 +82,9 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         assert normalized_network_reliability >= 0 and \
             normalized_network_reliability <= 1
         # Calculate the reward
-        reward = alpha * normalized_network_delay + \
-            beta * normalized_network_energy + \
-            delta * normalized_network_reliability
+        reward = 2-1 * (alpha * normalized_network_delay +
+                        beta * normalized_network_energy +
+                        delta * normalized_network_reliability)
         # print(f"Reward: {reward}")
         info = {
             "timestamp": sample_time,

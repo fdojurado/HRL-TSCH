@@ -176,8 +176,8 @@ class HighLevelEnv(gym.Env):
                                                       dst=dst_node):
                     # print(
                     #     f"link {src} -> {dst} does not exist in routing table")
-                    obs, _ = self.get_obs()
-                    return obs, -1, True, {}
+                    obs, _, info = self.get_obs()
+                    return obs, -1, True, info
                 # Before adding the link, we make sure that there exists
                 # at least one available timeslot in schedule of src and dst
                 ts_avail = common.get_timeslots_available(
@@ -185,8 +185,8 @@ class HighLevelEnv(gym.Env):
                 if (not np.any(ts_avail)):
                     # print(
                     #     f"link {src} -> {dst} does not have available timeslots")
-                    obs, _ = self.get_obs()
-                    return obs, -1, True, {}
+                    obs, _, info = self.get_obs()
+                    return obs, -1, True, info
                 # print(f"adding link {src} -> {dst}")
                 # Set the link to the low level environment
                 self.add_link_env.set_link(
@@ -209,8 +209,8 @@ class HighLevelEnv(gym.Env):
                 if src_node.tsch_links_to_destination(dst_node.id) < 2:
                     # print(
                     #     f"link {src} -> {dst} does not have at least two available timeslots")
-                    obs, _ = self.get_obs()
-                    return obs, -1, True, {}
+                    obs, _, info = self.get_obs()
+                    return obs, -1, True, info
                 # print(f"removing link {src} -> {dst}")
                 # Set the link to the low level environment
                 self.rm_link_env.set_link(
@@ -235,13 +235,13 @@ class HighLevelEnv(gym.Env):
         #     # We add the reward of the action
         #     reward = reward_high_level
         # else:
-        new_obs, _ = self.get_obs()
+        new_obs, _, info = self.get_obs()
         # print(f" new reward: {reward_obs}, action reward: {action_reward}")
         reward = action_reward
         # We are done when we reach the maximum number of steps or
         # when low level environment reward is -1 and done is True
         done = action_done and action_reward == -1
-        return new_obs, reward, done, action_info
+        return new_obs, reward, done, info
 
     def get_obs(self):
         # Get routing matrix
@@ -272,7 +272,7 @@ class HighLevelEnv(gym.Env):
         obs = np.append(obs, metrics['power_normalized'])
         obs = np.append(obs, metrics['delay_normalized'])
         obs = np.append(obs, metrics['reliability_normalized'])
-        return obs, metrics['reward']
+        return obs, metrics['reward'], metrics
 
     def stop(self):
         self.env_running = False
@@ -320,7 +320,7 @@ class HighLevelEnv(gym.Env):
         # We now set and save the user requirements
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)
-        obs, _ = self.get_obs()
+        obs, _, _ = self.get_obs()
         return obs
 
     def render(self, mode='console'):
