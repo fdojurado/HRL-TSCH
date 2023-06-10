@@ -158,7 +158,7 @@ class AddLinkEnv(gym.Env):
         metrics = common.get_reward(controller=self.controller)
         obs = np.append(obs, metrics['power_normalized'])
         obs = np.append(obs, metrics['delay_normalized'])
-        obs = np.append(obs, metrics['reliability_normalized'])
+        obs = np.append(obs, metrics['packet_loss_normalized'])
         return obs, metrics['reward'], metrics
 
     def stop(self):

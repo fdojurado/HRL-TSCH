@@ -168,63 +168,80 @@ class HighLevelEnv(gym.Env):
         # self.controller.network.tsch_print()
         # print(
         #     f"action #: {action} action type: {action_type} src: {src} dst: {dst}")
-        match action_type:
-            case action_types.ADD_LINK:
-                # Check if the link exist in the routing table,
-                # otherwise we penalize
-                if not self.network.routes_link_exist(src=src_node,
-                                                      dst=dst_node):
+        try:
+            match action_type:
+                case action_types.ADD_LINK:
+                    # Check if the link exist in the routing table,
+                    # otherwise we penalize
+                    if not self.network.routes_link_exist(src=src_node,
+                                                          dst=dst_node):
+                        # print(
+                        #     f"link {src} -> {dst} does not exist in routing table")
+                        reward -= 1
+                        raise Exception("Link does not exist in routing table")
+                    reward += 1
+                    # Before adding the link, we make sure that there exists
+                    # at least one available timeslot in schedule of src and dst
+                    ts_avail = common.get_timeslots_available(
+                        src=src_node, dst=dst_node, max_sf=self.max_sf)
+                    if (not np.any(ts_avail)):
+                        # print(
+                        #     f"link {src} -> {dst} does not have available timeslots")
+                        reward -= 1
+                        raise Exception(
+                            "Link does not have available timeslots")
+                    reward += 1
+                    # print(f"adding link {src} -> {dst}")
+                    # Set the link to the low level environment
+                    self.add_link_env.set_link(
+                        link=link, link_normalized=link_normalized)
+                    # self.controller.network.tsch_print()
+                    if self.prev_obs is None:
+                        self.prev_obs, _, _ = self.add_link_env.get_obs()
+                    # print(f"obs: {obs}, len: {obs.size}")
+                    action, _ = self.add_link_model.predict(
+                        self.prev_obs, deterministic=True)
+                    # print(f"Action: {action}")
+                    self.prev_obs, action_reward, action_done, action_info = \
+                        self.add_link_env.step(int(action))
                     # print(
-                    #     f"link {src} -> {dst} does not exist in routing table")
-                    obs, _, info = self.get_obs()
-                    return obs, -1, True, info
-                # Before adding the link, we make sure that there exists
-                # at least one available timeslot in schedule of src and dst
-                ts_avail = common.get_timeslots_available(
-                    src=src_node, dst=dst_node, max_sf=self.max_sf)
-                if (not np.any(ts_avail)):
+                    #     f"Action -> obs: {self.prev_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+                    # Use assert to raise an exception if the action reward is -1
+                    assert action_reward > 0
+                case action_types.RM_LINK:
+                    # self.controller.network.tsch_print()
+                    # Before removing the link, we make sure that there exists
+                    # at least two available timeslots in schedule of src and dst
+                    if src_node.tsch_links_to_destination(dst_node.id) < 2:
+                        # print(
+                        #     f"link {src} -> {dst} does not have at least two available timeslots")
+                        reward -= 1
+                        raise Exception(
+                            "Link does not have at least two available timeslots")
+                    reward += 2
+                    # print(f"removing link {src} -> {dst}")
+                    # Set the link to the low level environment
+                    self.rm_link_env.set_link(
+                        link=link, link_normalized=link_normalized)
+                    if self.prev_obs is None:
+                        self.prev_obs, _, _ = self.rm_link_env.get_obs()
+                    # print(f"obs: {obs}, len: {obs.size}")
+                    action, _ = self.rm_link_model.predict(
+                        self.prev_obs, deterministic=True)
+                    # print(f"Action: {action}")
+                    self.prev_obs, action_reward, action_done, action_info = \
+                        self.rm_link_env.step(int(action))
                     # print(
-                    #     f"link {src} -> {dst} does not have available timeslots")
-                    obs, _, info = self.get_obs()
-                    return obs, -1, True, info
-                # print(f"adding link {src} -> {dst}")
-                # Set the link to the low level environment
-                self.add_link_env.set_link(
-                    link=link, link_normalized=link_normalized)
-                # self.controller.network.tsch_print()
-                if self.prev_obs is None:
-                    self.prev_obs, _ = self.add_link_env.get_obs()
-                # print(f"obs: {obs}, len: {obs.size}")
-                action, _ = self.add_link_model.predict(
-                    self.prev_obs, deterministic=True)
-                # print(f"Action: {action}")
-                self.prev_obs, action_reward, action_done, action_info = \
-                    self.add_link_env.step(int(action))
-                # print(
-                #     f"Action -> obs: {self.prev_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
-            case action_types.RM_LINK:
-                # self.controller.network.tsch_print()
-                # Before removing the link, we make sure that there exists
-                # at least two available timeslots in schedule of src and dst
-                if src_node.tsch_links_to_destination(dst_node.id) < 2:
-                    # print(
-                    #     f"link {src} -> {dst} does not have at least two available timeslots")
-                    obs, _, info = self.get_obs()
-                    return obs, -1, True, info
-                # print(f"removing link {src} -> {dst}")
-                # Set the link to the low level environment
-                self.rm_link_env.set_link(
-                    link=link, link_normalized=link_normalized)
-                if self.prev_obs is None:
-                    self.prev_obs, _ = self.rm_link_env.get_obs()
-                # print(f"obs: {obs}, len: {obs.size}")
-                action, _ = self.rm_link_model.predict(
-                    self.prev_obs, deterministic=True)
-                # print(f"Action: {action}")
-                self.prev_obs, action_reward, action_done, action_info = \
-                    self.rm_link_env.step(int(action))
-                # print(
-                #     f"Action -> obs: {self.prev_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+                    #     f"Action -> obs: {self.prev_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
+                    # Assert that the action reward is -1
+                    # print(f"action reward: {action_reward}")
+                    assert action_reward > 0
+        except Exception as e:
+            # print(f"Exception: {e}")
+            obs, _, info = self.get_obs()
+            # time.sleep(1)
+            return obs, reward, True, info
+        # print("I did not catch an exception")
         # if self.run_in_cooja:
         #     # Send the entire TSCH schedule
         #     self.controller.send_tsch_schedules()
@@ -235,13 +252,15 @@ class HighLevelEnv(gym.Env):
         #     # We add the reward of the action
         #     reward = reward_high_level
         # else:
-        new_obs, _, info = self.get_obs()
+        new_obs, obs_reward, info = self.get_obs()
         # print(f" new reward: {reward_obs}, action reward: {action_reward}")
-        reward = action_reward
         # We are done when we reach the maximum number of steps or
         # when low level environment reward is -1 and done is True
-        done = action_done and action_reward == -1
-        return new_obs, reward, done, info
+        # done = action_done and action_reward == -1
+        # We are done when we reach the maximum number of steps
+        reward += obs_reward
+        # time.sleep(1)
+        return new_obs, reward, False, info
 
     def get_obs(self):
         # Get routing matrix
@@ -271,7 +290,7 @@ class HighLevelEnv(gym.Env):
         # print(f"metrics: {metrics}")
         obs = np.append(obs, metrics['power_normalized'])
         obs = np.append(obs, metrics['delay_normalized'])
-        obs = np.append(obs, metrics['reliability_normalized'])
+        obs = np.append(obs, metrics['packet_loss_normalized'])
         return obs, metrics['reward'], metrics
 
     def stop(self):
@@ -312,14 +331,15 @@ class HighLevelEnv(gym.Env):
         # Set the initial SF size, this has to be greater that the # sensors
         # We now set the TSCH schedules for the current routing
         # Randomly select the number of links to add
-        num_links = random.randint(1, 7)
+        # num_links = random.randint(1, 7)
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, num_links=num_links)
+            self.paths, self.max_sf, num_links=5)
         # self.network.tsch_print()
         # We now set and save the user requirements
         # We now set and save the user requirements
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)
+        # print(f"user requirements: {self.controller.user_requirements}")
         obs, _, _ = self.get_obs()
         return obs
 

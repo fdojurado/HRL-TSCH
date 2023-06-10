@@ -21,12 +21,12 @@
     },
     "contiki": {
         "script_folder": "examples/elise",
-        "source": "/Users/ffjla/contiki-ng",
+        "source": "/Users/fernando/contiki-ng",
         "simulation_script": "cooja-elise-min.csc",
         "port": 60001
     },
     "reinforcement_learning": {
-        "reward_processor": "EmulatedRewardProcessing",
+        "reward_processor": "HierarchicalRLRewardProcessing",
         "max_episode_steps": 7,
         "env": "HighLevelEnv",
         "run_in_cooja": true

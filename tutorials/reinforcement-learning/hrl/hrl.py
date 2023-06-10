@@ -87,24 +87,24 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
         if type_of_env == 'add':
             model = DQN("MlpPolicy",
                         env,
-                        learning_rate=0.003,
-                        exploration_fraction=0.75,
+                        learning_rate=0.001,
+                        exploration_fraction=0.7,
                         # Replay buffer size (default: 1000000)
                         target_update_interval=100,
                         # Discount factor (default: 0.99)
                         gamma=0.95,
-                        batch_size=128,
+                        batch_size=256,
                         learning_starts=10000,
                         tensorboard_log=tensorlog,
                         verbose=1)
-            model.learn(total_timesteps=int(200e3),
+            model.learn(total_timesteps=int(1e6),
                         tb_log_name='training', callback=callback)
         # Parameters for the remove link env
         if type_of_env == 'remove':
             model = DQN("MlpPolicy",
                         env,
-                        learning_rate=0.003,
-                        exploration_fraction=0.75,
+                        learning_rate=0.001,
+                        exploration_fraction=0.7,
                         # Replay buffer size (default: 1000000)
                         target_update_interval=100,
                         # Discount factor (default: 0.99)
@@ -114,25 +114,25 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
                         learning_starts=10000,
                         tensorboard_log=tensorlog,
                         verbose=1)
-            model.learn(total_timesteps=int(200e3),
+            model.learn(total_timesteps=int(1e6),
                         tb_log_name='training', callback=callback)
         # Parameters for the high level env
         if type_of_env == 'high_level':
             model = DQN("MlpPolicy",
                         env,
-                        learning_rate=0.003,
-                        exploration_fraction=0.6,
+                        learning_rate=0.001,
+                        exploration_fraction=0.7,
                         # Replay buffer size (default: 1000000)
                         target_update_interval=100,
                         # Discount factor (default: 0.99)
                         gamma=0.95,
                         train_freq=4,
                         batch_size=256,
-                        learning_starts=500,
+                        learning_starts=10000,
                         tensorboard_log=tensorlog,
                         verbose=1)
 
-            model.learn(total_timesteps=int(5e3),
+            model.learn(total_timesteps=int(1e6),
                         tb_log_name='training', callback=callback)
         # Let's save the model
         # path = "".join([monitor_log_dir, "dqn_link_2_1_sdwsn"])

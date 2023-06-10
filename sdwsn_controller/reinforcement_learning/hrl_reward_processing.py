@@ -68,24 +68,19 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         # Assert that the normalized network energy is between 0 and 1
         assert normalized_network_energy >= 0 and \
             normalized_network_energy <= 1
-        # Get the network reliability
-        network_reliability = self.__get_network_reliability()
-        # print(f"Network reliability: {network_reliability}")
-        # Since we want to maximize the network reliability, we
-        # Define reliability in terms of packet loss rate
-        network_reliability = 1 - network_reliability
-        # print(f"Network pkt loss rate: {network_reliability}")
-        # Normalize the network reliability
-        normalized_network_reliability = network_reliability / 10
+        # Get the packet loss
+        packet_loss = self.__get_network_packet_loss()
+        # Normalize the packet loss
+        normalized_packet_loss = packet_loss / 10
         # print(
-        #     f"Normalized network reliability: {normalized_network_reliability}")
-        # Assert that the normalized network reliability is between 0 and 1
-        assert normalized_network_reliability >= 0 and \
-            normalized_network_reliability <= 1
+        #     f"Normalized network packet loss: {normalized_packet_loss}")
+        # Assert that the normalized network packet loss is between 0 and 1
+        assert normalized_packet_loss >= 0 and \
+            normalized_packet_loss <= 1
         # Calculate the reward
-        reward = 2-1 * (alpha * normalized_network_delay +
-                        beta * normalized_network_energy +
-                        delta * normalized_network_reliability)
+        reward = 2-1 * (alpha * normalized_network_energy +
+                        beta * normalized_network_delay +
+                        delta * normalized_packet_loss)
         # print(f"Reward: {reward}")
         info = {
             "timestamp": sample_time,
@@ -96,8 +91,8 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
             'power_normalized': normalized_network_energy,
             'delay': network_delay,
             'delay_normalized': normalized_network_delay,
-            'reliability': network_reliability,
-            'reliability_normalized': normalized_network_reliability,
+            'packet_loss': packet_loss,
+            'packet_loss_normalized': normalized_packet_loss,
             'current_sf_len': self.__network.tsch_slotframe_size,
             'last_ts_in_schedule': self.__network.tsch_last_ts(),
             'reward': reward
@@ -180,21 +175,21 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         energy_sum = sum(energy.values())
         return energy_sum
 
-    def __get_network_reliability(self):
-        # Get the reliability for each node
-        reliability = {}
+    def __get_network_packet_loss(self):
+        # Get the packet loss for each node
+        packet_loss = {}
         for node in self.__network.nodes.values():
-            # print(f"Calculating reliability for node {node.id}")
+            # print(f"Calculating packet loss for node {node.id}")
             if node.id != 0 and node.id != 1:
-                # Reliability is simply calculated as the ratio of
+                # Packet loss is simply calculated as the ratio of
                 # the number of Tx slots to slotframe size
                 tx_slots = node.tsch_get_num_tx()
                 # print(f"Tx slots: {tx_slots}")
                 # print(f"Slotframe size: {self.__network.tsch_slotframe_size}")
-                reliability[node.id] = tx_slots / \
-                    self.__network.tsch_slotframe_size
-                # print(f"Reliability of node {node.id}: {reliability[node.id]}")
-        # print(f"Total reliability: {reliability}")
-        # Sum the reliability
-        reliability_sum = sum(reliability.values())
-        return reliability_sum
+                packet_loss[node.id] = 1 - \
+                    (tx_slots / self.__network.tsch_slotframe_size)
+                # print(f"Packet loss of node {node.id}: {packet_loss[node.id]}")
+        # print(f"Total packet loss: {packet_loss}")
+        # Sum the packet loss
+        packet_loss_sum = sum(packet_loss.values())
+        return packet_loss_sum
