@@ -58,7 +58,7 @@ class RoutingTable():
     def size(self):
         return len(self.routes)
 
-    def get_route(self, destination_id: int):
+    def get_route(self, destination_id: int) -> Route:
         return self.routes.get(destination_id)
 
     def add_route(self, destination_id: int, nexthop_id: int) -> Route:

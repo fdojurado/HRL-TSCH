@@ -96,38 +96,46 @@ class AddLinkEnv(gym.Env):
         # print(
         #     f"action #: {action} link: {self.link} ch: {ch}, ts: {ts}")
         # Check if the link exist in the routing table, otherwise we penalize
-        if not self.network.routes_link_exist(src=src, dst=dst):
-            return None, -1, True, {}
-        # Match action with the action space
-        # We first check if the slot is free across all nodes
-        # We dont support overlapping links
-        if not self.network.tsch_slot_free(ch=ch, ts=ts):
-            obs, _ = self.get_obs()
-            return obs, -1, True, {}
-        # reward += 1
-        # We first add the Tx link at the given timeslot
-        add_tx = src.tsch_add_link(
-            cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
-        # We penalize the action if the Tx slot cannot be added
-        if add_tx is None:
-            obs, _ = self.get_obs()
-            return obs, -1, True, {}
-        # reward += 1
-        # Add Rx slot
-        add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
-        # We penalize the action if the Rx slot cannot be added
-        if add_rx is None:
-            obs, _ = self.get_obs()
-            return obs, -1, True, {}
-        obs, reward = self.get_obs()
-        info = {}
+        try:
+            if not self.network.routes_link_exist(src=src, dst=dst):
+                reward -= 1
+                raise Exception("Link does not exist")
+            reward += 1
+            # Match action with the action space
+            # We first check if the slot is free across all nodes
+            # We dont support overlapping links
+            if not self.network.tsch_slot_free(ch=ch, ts=ts):
+                reward -= 1
+                raise Exception("Slot is not free")
+            reward += 1
+            # We first add the Tx link at the given timeslot
+            add_tx = src.tsch_add_link(
+                cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
+            # We penalize the action if the Tx slot cannot be added
+            if add_tx is None:
+                reward -= 1
+                raise Exception("Tx slot cannot be added")
+            reward += 1
+            # Add Rx slot
+            add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
+            # We penalize the action if the Rx slot cannot be added
+            if add_rx is None:
+                reward -= 1
+                raise Exception("Rx slot cannot be added")
+            reward += 1
+        except Exception as e:
+            # print(f"Exception: {e}")
+            obs, _, info = self.get_obs()
+            return obs, reward, True, info
+        obs, obs_reward, info = self.get_obs()
         # We end the episode if there are not more available timeslots
         ts_avail = common.get_timeslots_available(
             src=src, dst=dst, max_sf=self.max_sf)
-        if ((not np.any(ts_avail)) and not done):
+        if ((not np.any(ts_avail))):
             # self.network.tsch_print()
             # print("No more available timeslots")
             done = True
+        reward += obs_reward
         return obs, reward, done, info
 
     def get_obs(self):
@@ -151,7 +159,7 @@ class AddLinkEnv(gym.Env):
         obs = np.append(obs, metrics['power_normalized'])
         obs = np.append(obs, metrics['delay_normalized'])
         obs = np.append(obs, metrics['reliability_normalized'])
-        return obs, metrics['reward']
+        return obs, metrics['reward'], metrics
 
     def stop(self):
         self.env_running = False
@@ -204,13 +212,12 @@ class AddLinkEnv(gym.Env):
                 self.link_prime_min)
         # We now set the TSCH schedules for the current routing
         # Randomly select the number of links to add
-        num_links = random.randint(1, 7)
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, num_links=num_links)
+            self.paths, self.max_sf, link=self.link, num_links=3)
         # self.network.tsch_print()
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)
-        obs, _ = self.get_obs()
+        obs, _, _ = self.get_obs()
         return obs
 
     def render(self, mode='console'):

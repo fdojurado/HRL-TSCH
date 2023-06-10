@@ -20,7 +20,7 @@ from datetime import datetime
 from sdwsn_controller.common import common
 from sdwsn_controller.reinforcement_learning.reward_processing import \
     RewardProcessing
-from sdwsn_controller.tsch.schedule import cell_type
+from sdwsn_controller.node.node import Node
 from rich.table import Table
 import numpy as np
 import logging
@@ -72,10 +72,11 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         network_reliability = self.__get_network_reliability()
         # print(f"Network reliability: {network_reliability}")
         # Since we want to maximize the network reliability, we
-        # Normalize the network reliability
-        normalized_network_reliability = network_reliability / 10
         # Define reliability in terms of packet loss rate
         network_reliability = 1 - network_reliability
+        # print(f"Network pkt loss rate: {network_reliability}")
+        # Normalize the network reliability
+        normalized_network_reliability = network_reliability / 10
         # print(
         #     f"Normalized network reliability: {normalized_network_reliability}")
         # Assert that the normalized network reliability is between 0 and 1
@@ -94,7 +95,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
             'power': network_energy,
             'power_normalized': normalized_network_energy,
             'delay': network_delay,
-            'delay_normalized': network_delay,
+            'delay_normalized': normalized_network_delay,
             'reliability': network_reliability,
             'reliability_normalized': normalized_network_reliability,
             'current_sf_len': self.__network.tsch_slotframe_size,
@@ -116,67 +117,37 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                 # We now calculate the delay in intermediate nodes to the sink
                 # We need to get the path from the node to the sink
                 sink = self.__network.nodes_get(0)
-                paths = self.__network.routes_get_path(node, sink)
-                # The paths are a list of lists of integers
-                # Lets convert them to a list of tuples
-                path_tuples = [(paths[i], paths[i+1])
-                               for i in range(len(paths) - 1)]
-                # print(f"Paths: {path_tuples}")
-                # Loop through the paths
-                intermediate_delays = []
-                for path in path_tuples:
-                    src = path[0]
-                    dst = path[1]
-                    closest_tx_slot = []
-                    # print(f"Path: {src.id} -> {dst.id}")
-                    if dst.id != 0 and dst.id != 1:
-                        # print("adding intermediate node delay")
-                        # Get the all Tx slots in the source node
-                        src_schedule = src.tsch_get()
-                        src_schedule_tx = []
-                        for schedule in src_schedule.values():
-                            if schedule.schedule_type == cell_type.UC_TX:
-                                src_schedule_tx.append(schedule.ts)
-                        # Get the all Rx slots in the destination node
-                        dst_schedule = dst.tsch_get()
-                        dst_schedule_tx = []
-                        for schedule in dst_schedule.values():
-                            if schedule.schedule_type == cell_type.UC_TX:
-                                dst_schedule_tx.append(schedule.ts)
-                        # print(f"Tx slots: {src_schedule_tx}")
-                        # print(f"Rx slots: {dst_schedule_tx}")
-                        # For all Tx slots in the source node, find
-                        # the closest Tx slot in the destination node
-                        # Calculate the delay for each Tx slot in the source node
-                        for tx_slot in src_schedule_tx:
-                            min_timeslot = 100000
-                            for rx_slot in dst_schedule_tx:
-                                diff = rx_slot - tx_slot
-                                if diff < 0:
-                                    diff = diff + \
-                                        self.__network.tsch_slotframe_size
-                                if diff < min_timeslot:
-                                    min_timeslot = diff
-                            # print(f"Min timeslot: {min_timeslot}")
-                            closest_tx_slot.append(min_timeslot)
-                        # print(f"Closest Tx slots: {closest_tx_slot}")
-                    # Get the maximum delay in the closest Tx slots if any
-                    if len(closest_tx_slot) > 0:
-                        max_delay = max(closest_tx_slot)
-                        # print(f"Max delay: {max_delay}")
-                    else:
-                        max_delay = 0
-                        # print(f"Max delay: {max_delay}")
-                    intermediate_delays.append(max_delay)
-                # The delay is the sum of the weighted delay and the overall
-                # print(f"Intermediate delays: {intermediate_delays}")
-                total_delay = weighted_delay + sum(intermediate_delays)
-                # print(f"The total delay for node {node.id} is {total_delay}")
-                delay[node.id] = total_delay
-        # print(f"Total delays: {delay}")
-        # Sum the delays
+                # if the sink is not a direct link, calculate the delay
+                intermediate_delay = self.__get_network_intermediate_delay(
+                    node, sink)
+                # print("intermediate delay is ", intermediate_delay)
+                delay[node.id] = weighted_delay + intermediate_delay
+                # print(f"Delay for node {node.id}: {delay[node.id]}")
+        # Sum the delay
         delay_sum = sum(delay.values())
+        # print(f"Total delay: {delay_sum}")
         return delay_sum
+
+    def __get_network_intermediate_delay(self, src: Node, dst: Node):
+        # print(
+        #     f"Getting the longest intermediate delay path from {src.id} to {dst.id}")
+        # Lets get all possible longest paths from the source to the sink.
+        # From all starting Tx slots in the source node.
+        # Get the all Tx slots in the source node
+        src_schedule_tx = src.tsch_get_all_tx()
+        # Print all possible starting Tx slots
+        # print(f"All possible starting Tx slots: {src_schedule_tx}")
+        # For each starting Tx slot, get the longest path to the sink
+        intermediate_delays = {}
+        for tx_slot in src_schedule_tx:
+            # print(f"Starting Tx slot: {tx_slot.ts}")
+            # Calculate the longest path from the source to the sink
+            delay_path = self.__network.tsch_delay_path(
+                src=src, dst=dst, root_ts=tx_slot.ts)
+            # print(f"Delay path: {delay_path}")
+            intermediate_delays[tx_slot.ts] = delay_path
+        # print(f"Intermediate delays: {intermediate_delays}")
+        return max(intermediate_delays.values())
 
     def __get_network_energy(self):
         # Get the energy for each node
@@ -188,14 +159,10 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         for node in self.__network.nodes.values():
             # print(f"Calculating energy for node {node.id}")
             if node.id != 0 and node.id != 1:
+                # print(f"Calculating energy for node {node.id}")
                 # Get the number of Tx and RX slots
-                tx_slots = 0
-                rx_slots = 0
-                for schedule in node.tsch_get().values():
-                    if schedule.schedule_type == cell_type.UC_TX:
-                        tx_slots += 1
-                    elif schedule.schedule_type == cell_type.UC_RX:
-                        rx_slots += 1
+                tx_slots = node.tsch_get_num_tx()
+                rx_slots = node.tsch_get_num_rx()
                 # print(f"Tx slots: {tx_slots}")
                 # print(f"Rx slots: {rx_slots}")
                 # Calculate Rx energy contribution
@@ -221,14 +188,12 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
             if node.id != 0 and node.id != 1:
                 # Reliability is simply calculated as the ratio of
                 # the number of Tx slots to slotframe size
-                tx_slots = 0
-                for schedule in node.tsch_get().values():
-                    if schedule.schedule_type == cell_type.UC_TX:
-                        tx_slots += 1
+                tx_slots = node.tsch_get_num_tx()
                 # print(f"Tx slots: {tx_slots}")
                 # print(f"Slotframe size: {self.__network.tsch_slotframe_size}")
                 reliability[node.id] = tx_slots / \
                     self.__network.tsch_slotframe_size
+                # print(f"Reliability of node {node.id}: {reliability[node.id]}")
         # print(f"Total reliability: {reliability}")
         # Sum the reliability
         reliability_sum = sum(reliability.values())

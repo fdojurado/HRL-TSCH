@@ -102,31 +102,36 @@ class RemoveLinkEnv(gym.Env):
         # Match action with the action space
         # we terminate the episode if the link is not in the TSCH scheduler
         #  or the destination doesn't match
-        coordinates = src.tsch_link_at(ch=ch, ts=ts)
-        if (coordinates is None):
-            # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
-            #         it does not exist in {src.id}")
-            obs, _ = self.get_obs()
-            return obs, -1, True, {}
-        # reward += 1
-        if coordinates.dst_id != dst.id:
-            # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
-            #         dst {dst.id} doest not exist in {src.id}")
-            obs, _ = self.get_obs()
-            return obs, -1, True, {}
-        # reward += 2
+        try:
+            coordinates = src.tsch_link_at(ch=ch, ts=ts)
+            if (coordinates is None):
+                # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
+                #         it does not exist in {src.id}")
+                # Raise an exception and give a penalty
+                reward -= 1
+                raise Exception("Link does not exist")
+            reward += 1
+            if coordinates.dst_id != dst.id:
+                # print(f"cannot remove link {self.link} at ({ch},{ts}) as \
+                #         dst {dst.id} doest not exist in {src.id}")
+                reward -= 1
+                raise Exception("Link dst does not match")
+            reward += 1
+        except Exception as e:
+            # print("Exception: ", e)
+            obs, _, info = self.get_obs()
+            return obs, reward, True, info
         # Remove Tx slot
         src.tsch_remove_link(ch=ch, ts=ts)
         # Remove Rx slot
         dst.tsch_remove_link(ch=ch, ts=ts)
         #  Get the observations and reward
-        obs, reward = self.get_obs()
-        info = {}
+        obs, obs_reward, info = self.get_obs()
         # We end the episode if there is only one more slot
         # to dst in the TSCH schedule
-        if ((src.tsch_links_to_destination(dst.id) < 2)
-                and (not done)):
+        if ((src.tsch_links_to_destination(dst.id) < 2)):
             done = True
+        reward += obs_reward
         return obs, reward, done, info
 
     def get_obs(self):
@@ -151,7 +156,7 @@ class RemoveLinkEnv(gym.Env):
         obs = np.append(obs, metrics['power_normalized'])
         obs = np.append(obs, metrics['delay_normalized'])
         obs = np.append(obs, metrics['reliability_normalized'])
-        return obs, metrics['reward']
+        return obs, metrics['reward'], metrics
 
     def stop(self):
         self.env_running = False
@@ -215,11 +220,11 @@ class RemoveLinkEnv(gym.Env):
         # Set the initial SF size, this has to be greater that the # sensors
         # We now set the TSCH schedules for the current routing
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, link=self.link, num_links=7)
+            self.paths, self.max_sf, link=self.link, num_links=6)
         # We now set and save the user requirements
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)
-        obs, _ = self.get_obs()
+        obs, _, _ = self.get_obs()
         return obs
 
     def render(self, mode='console'):

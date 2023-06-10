@@ -15,7 +15,6 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 from typing import Dict, Tuple, Optional, List, Any, Callable
-from contextlib import ExitStack
 
 import time
 import logging
@@ -30,6 +29,7 @@ from sdwsn_controller.common import common
 from sdwsn_controller.node.node import Node
 from sdwsn_controller.packet.packet import Cell_Packet_Payload, RA_Packet_Payload
 from sdwsn_controller.packet.packet_dissector import PacketDissector
+from sdwsn_controller.tsch.schedule import TSCHSchedule
 
 
 logger = logging.getLogger(f'main.{__name__}')
@@ -310,7 +310,56 @@ class Network:
             row += [str(x) for x in value_list]
             table.add_row(*row)
 
-        logger.debug(f"TSCH schedules table grid\n{common.log_table(table)}")
+        logger.info(f"TSCH schedules table grid\n{common.log_table(table)}")
+
+    def tsch_delay_path(self, src: Node, dst: Node,
+                        root_ts: int = 0) -> int:
+        """
+        Get the delay of the path from src to dst in the TSCH schedule.
+
+        Args:
+            src (Node): Source
+            dst (Node): Destination
+            root_ts (int, optional): Root timeslot. Defaults to 0.
+
+        Returns:
+            int: The number of timeslots of the path from src to dst in the TSCH schedule.
+        """
+        # Routing paths
+        paths = self.routes_get_path(src, dst)
+        routing_tuples = [(paths[i], paths[i+1])
+                          for i in range(len(paths) - 1)]
+        # TSCH paths
+        closest_tx_slot = []
+        for link in routing_tuples:
+            destination = link[1]
+            if destination.id == dst.id:
+                closest_tx_slot.append(0)
+                continue
+            rx_slots = destination.tsch_get_all_tx()
+            tuple_timeslot = self.tsch_get_closet_timeslot(
+                root_ts, rx_slots)
+            closest_tx_slot.append(tuple_timeslot[0])
+            root_ts = tuple_timeslot[1]
+        sum_closest_tx_slot = sum(closest_tx_slot)
+        return sum_closest_tx_slot
+
+    def tsch_get_closet_timeslot(self, tx_slot: int,
+                                 rx_slots: List[TSCHSchedule]) -> tuple:
+        min_timeslot = 100000
+        timeslot = 0
+        for rx_slot in rx_slots:
+            diff = rx_slot.ts - tx_slot
+            if diff < 0:
+                diff = diff + \
+                    self.tsch_slotframe_size
+            if diff < min_timeslot:
+                min_timeslot = diff
+                timeslot = rx_slot.ts
+        if min_timeslot == 100000:
+            min_timeslot = 0
+        tuple_timeslot = (min_timeslot, timeslot)
+        return tuple_timeslot
 
     def tsch_clear(self):
         for node in self.nodes.values():

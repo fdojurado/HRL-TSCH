@@ -94,7 +94,7 @@ class RandomScheduler(TSCHScheduler):
                             else:
                                 rand_number = random.uniform(0, 1)
                                 while (rand_number < 0.8 and
-                                       redundant_link < nums_links):
+                                       redundant_link < nums_links-1):
                                     # print("adding a redundant link")
                                     redundant_link += 1
                                     self.add_random_link(

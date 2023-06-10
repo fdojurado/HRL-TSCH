@@ -184,6 +184,18 @@ class Node():
     def tsch_get(self):
         return self.tsch_schedules.tsch_schedules
 
+    def tsch_get_all_rx(self) -> list[TSCHSchedule]:
+        return self.tsch_schedules.get_all_rx()
+
+    def tsch_get_all_tx(self) -> list[TSCHSchedule]:
+        return self.tsch_schedules.get_all_tx()
+
+    def tsch_get_num_tx(self) -> int:
+        return self.tsch_schedules.get_num_tx()
+
+    def tsch_get_num_rx(self) -> int:
+        return self.tsch_schedules.get_num_rx()
+
     def tsch_last_ts(self):
         return self.tsch_schedules.last_ts
 
