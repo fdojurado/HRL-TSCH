@@ -32,9 +32,9 @@ SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 PRE_TRAINED_MODELS_PATH = os.path.normpath(
     os.path.join(SELF_PATH, "pre_trained"))
 ADD_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "add.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "add_weighted.zip"))
 RM_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "remove.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "remove_weighted.zip"))
 
 action_types = types.SimpleNamespace()
 action_types.ADD_LINK = 0
@@ -134,7 +134,7 @@ class HighLevelEnv(gym.Env):
         # normalized reliability
         self.n_observations = (self.number_sensors+1) * \
             (self.number_sensors+1) + \
-            (self.max_ch * self.max_sf)+6
+            (self.max_ch * self.max_sf)+6+1
         self.observation_space = spaces.Box(low=-1, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
@@ -153,12 +153,12 @@ class HighLevelEnv(gym.Env):
         if link not in self.link_prime_assignments:
             # print(f"link {link} not in link_prime_assignments")
             link_aux = (link[1], link[0])
-            link_normalized = common.normalize(
+            self.link_normalized = common.normalize(
                 self.link_prime_assignments[link_aux],
                 self.link_prime_max,
                 self.link_prime_min)
         else:
-            link_normalized = common.normalize(
+            self.link_normalized = common.normalize(
                 self.link_prime_assignments[link],
                 self.link_prime_max,
                 self.link_prime_min)
@@ -194,7 +194,7 @@ class HighLevelEnv(gym.Env):
                     # print(f"adding link {src} -> {dst}")
                     # Set the link to the low level environment
                     self.add_link_env.set_link(
-                        link=link, link_normalized=link_normalized)
+                        link=link, link_normalized=self.link_normalized)
                     # self.controller.network.tsch_print()
                     if self.prev_obs is None:
                         self.prev_obs, _, _ = self.add_link_env.get_obs()
@@ -222,7 +222,7 @@ class HighLevelEnv(gym.Env):
                     # print(f"removing link {src} -> {dst}")
                     # Set the link to the low level environment
                     self.rm_link_env.set_link(
-                        link=link, link_normalized=link_normalized)
+                        link=link, link_normalized=self.link_normalized)
                     if self.prev_obs is None:
                         self.prev_obs, _, _ = self.rm_link_env.get_obs()
                     # print(f"obs: {obs}, len: {obs.size}")
@@ -284,6 +284,8 @@ class HighLevelEnv(gym.Env):
         user_req_obs = np.array(self.controller.user_requirements).flatten()
         # Append user requirements
         obs = np.append(obs, user_req_obs)
+        # Attach the link added or removed
+        obs = np.append(obs, self.link_normalized)
         # Get metrics
         # We now save the observations with reward None
         metrics = common.get_reward(controller=self.controller)
@@ -331,16 +333,18 @@ class HighLevelEnv(gym.Env):
         # Set the initial SF size, this has to be greater that the # sensors
         # We now set the TSCH schedules for the current routing
         # Randomly select the number of links to add
-        # num_links = random.randint(1, 7)
+        num_links = random.randint(1, 7)
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, num_links=5)
+            self.paths, self.max_sf, num_links=num_links)
         # self.network.tsch_print()
         # We now set and save the user requirements
         # We now set and save the user requirements
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)
         # print(f"user requirements: {self.controller.user_requirements}")
-        obs, _, _ = self.get_obs()
+        self.link_normalized = 0.5
+        obs, _, info = self.get_obs()
+        # print(f"Info at reset: {info}")
         return obs
 
     def render(self, mode='console'):

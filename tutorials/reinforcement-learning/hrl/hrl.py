@@ -97,7 +97,7 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
                         learning_starts=5000,
                         tensorboard_log=tensorlog,
                         verbose=1)
-            model.learn(total_timesteps=int(1e6),
+            model.learn(total_timesteps=int(500e3),
                         tb_log_name='training', callback=callback)
         # Parameters for the remove link env
         if type_of_env == 'remove':
@@ -111,10 +111,10 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
                         gamma=0.95,
                         train_freq=4,
                         batch_size=256,
-                        learning_starts=10000,
+                        learning_starts=5000,
                         tensorboard_log=tensorlog,
                         verbose=1)
-            model.learn(total_timesteps=int(1e6),
+            model.learn(total_timesteps=int(500e3),
                         tb_log_name='training', callback=callback)
         # Parameters for the high level env
         if type_of_env == 'high_level':
@@ -132,7 +132,7 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
                         tensorboard_log=tensorlog,
                         verbose=1)
 
-            model.learn(total_timesteps=int(1e6),
+            model.learn(total_timesteps=int(500e3),
                         tb_log_name='training', callback=callback)
         # Let's save the model
         # path = "".join([monitor_log_dir, "dqn_link_2_1_sdwsn"])
@@ -177,16 +177,16 @@ def evaluation(env, model_path, controller):
         link = env.link
         print(f'Link at reset: {link}')
         # print(f'Observation: {obs}')
-        controller.user_requirements = (0.8, 0.1, 0.1)
+        controller.user_requirements = (0, 1, 0)
         done = False
         acc_reward = 0
         # Get last observations non normalized
         while (not done):
-            controller.network.tsch_print()
             action, _ = model.predict(obs, deterministic=True)
             print("Action:", action)
             obs, reward, done, info = env.step(int(action))
             print(f"obs: {obs}, reward: {reward} info: {info} done: {done}")
+            controller.network.tsch_print()
             # Get last observations non normalized
             acc_reward += reward
             # Add row to DataFrame

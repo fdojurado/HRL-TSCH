@@ -54,7 +54,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         network_delay = self.__get_network_delay()
         # print(f"Network delay: {network_delay}")
         # Normalize the network delay
-        normalized_network_delay = network_delay / 100
+        normalized_network_delay = network_delay / 200
         # print(f"Normalized network delay: {normalized_network_delay}")
         # Assert that the normalized network delay is between 0 and 1
         assert normalized_network_delay >= 0 and \
