@@ -100,23 +100,30 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         return info
 
     def __get_network_delay(self):
+        # Weights for importance of each delay contribution
+        weights = {
+            'generation_delay': 1,
+            'intermediate_delay': 2
+        }
         # Get the delay for each node
         delay = {}
         for node in self.__network.nodes.values():
             # print(f"Calculating delay for node {node.id}")
             if node.id != 0 and node.id != 1:
                 # Calculate the weighted delay for each node
-                weighted_delay = node.delay_probability_distribution(
+                generation_delay = node.delay_probability_distribution(
                     sf_size=self.__network.tsch_slotframe_size)
-                # print(f"Weighted delay for node {node.id}: {weighted_delay}")
+                # print(f"Weighted delay for node {node.id}: {generation_delay}")
                 # We now calculate the delay in intermediate nodes to the sink
                 # We need to get the path from the node to the sink
                 sink = self.__network.nodes_get(0)
-                # if the sink is not a direct link, calculate the delay
+                # intermediate delay calculation
                 intermediate_delay = self.__get_network_intermediate_delay(
                     node, sink)
                 # print("intermediate delay is ", intermediate_delay)
-                delay[node.id] = weighted_delay + intermediate_delay
+                delay[node.id] = weights['generation_delay'] * \
+                    generation_delay + weights['intermediate_delay'] * \
+                    intermediate_delay
                 # print(f"Delay for node {node.id}: {delay[node.id]}")
         # Sum the delay
         delay_sum = sum(delay.values())
@@ -145,12 +152,13 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         return max(intermediate_delays.values())
 
     def __get_network_energy(self):
+        # Weights for importance of each energy contribution
+        weights = {
+            'rx_weight': 4,
+            'tx_weight': 1
+        }
         # Get the energy for each node
         energy = {}
-        # Weight for Rx energy
-        rx_weight = 4
-        # Weight for Tx energy
-        tx_weight = 1
         for node in self.__network.nodes.values():
             # print(f"Calculating energy for node {node.id}")
             if node.id != 0 and node.id != 1:
@@ -160,16 +168,9 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                 rx_slots = node.tsch_get_num_rx()
                 # print(f"Tx slots: {tx_slots}")
                 # print(f"Rx slots: {rx_slots}")
-                # Calculate Rx energy contribution
-                rx_energy = rx_slots * rx_weight
-                # print(f"Rx energy: {rx_energy}")
-                # Calculate Tx energy contribution
-                tx_energy = tx_slots * tx_weight
-                # print(f"Tx energy: {tx_energy}")
-                # Calculate the total energy
-                total_energy = rx_energy + tx_energy
-                # print(f"Total energy: {total_energy}")
-                energy[node.id] = total_energy
+                energy[node.id] = weights['rx_weight'] * \
+                    rx_slots + weights['tx_weight'] * tx_slots
+                # print(f"Energy for node {node.id}: {energy[node.id]}")
         # print(f"Total energy: {energy}")
         # Sum the energy
         energy_sum = sum(energy.values())
