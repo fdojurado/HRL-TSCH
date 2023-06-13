@@ -103,7 +103,7 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
         if type_of_env == 'remove':
             model = DQN("MlpPolicy",
                         env,
-                        learning_rate=0.001,
+                        learning_rate=0.003,
                         exploration_fraction=0.7,
                         # Replay buffer size (default: 1000000)
                         target_update_interval=100,
