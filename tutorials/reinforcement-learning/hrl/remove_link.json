@@ -27,7 +27,7 @@
     },
     "reinforcement_learning": {
         "reward_processor": "HierarchicalRLRewardProcessing",
-        "max_episode_steps": 7,
+        "max_episode_steps": 8,
         "env": "RemoveLinkEnv",
         "run_in_cooja": true
     },

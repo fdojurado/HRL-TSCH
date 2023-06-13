@@ -299,6 +299,7 @@ class HighLevelEnv(gym.Env):
         self.env_running = False
 
     def reset(self):
+        self.prev_obs = None
         # print("resetting environment")
         # Select the routing protocol to run
         select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))

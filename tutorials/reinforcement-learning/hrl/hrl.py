@@ -173,11 +173,12 @@ def evaluation(env, model_path, controller):
     for i in range(episodes):
         # Pandas df to store results at each iteration
         obs = env.reset()
+        controller.network.tsch_print()
         # Link to add/remove
         link = env.link
         print(f'Link at reset: {link}')
         # print(f'Observation: {obs}')
-        controller.user_requirements = (0, 1, 0)
+        controller.user_requirements = (1, 0, 0)
         done = False
         acc_reward = 0
         # Get last observations non normalized

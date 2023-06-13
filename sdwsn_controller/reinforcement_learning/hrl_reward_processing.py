@@ -102,7 +102,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
     def __get_network_delay(self):
         # Weights for importance of each delay contribution
         weights = {
-            'generation_delay': 0.6,
+            'generation_delay': 1,
             'intermediate_delay': 1
         }
         # Get the delay for each node

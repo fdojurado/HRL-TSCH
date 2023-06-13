@@ -220,7 +220,7 @@ class RemoveLinkEnv(gym.Env):
         # Set the initial SF size, this has to be greater that the # sensors
         # We now set the TSCH schedules for the current routing
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, link=self.link, num_links=6)
+            self.paths, self.max_sf, link=self.link, num_links=7)
         # We now set and save the user requirements
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)
