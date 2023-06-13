@@ -31,8 +31,11 @@ class RemoveLinkEnv(gym.Env):
             network: object,
             max_ch: int,
             max_sf: int,
+            render_mode=None,
             **kwargs
     ) -> None:
+        assert render_mode is None or render_mode in self.metadata["render_modes"]
+        self.render_mode = render_mode
         super(RemoveLinkEnv, self).__init__()
         self.run_in_cooja = kwargs.get('run_in_cooja')
         # Set the link to assign the best action
@@ -120,7 +123,7 @@ class RemoveLinkEnv(gym.Env):
         except Exception as e:
             # print("Exception: ", e)
             obs, _, info = self.get_obs()
-            return obs, reward, True, info
+            return obs, reward, True, False, info
         # Remove Tx slot
         src.tsch_remove_link(ch=ch, ts=ts)
         # Remove Rx slot
@@ -132,7 +135,7 @@ class RemoveLinkEnv(gym.Env):
         if ((src.tsch_links_to_destination(dst.id) < 2)):
             done = True
         reward += obs_reward
-        return obs, reward, done, info
+        return obs, reward, done, False, info
 
     def get_obs(self):
         obs = common.get_obs_link(network=self.network,
@@ -171,7 +174,9 @@ class RemoveLinkEnv(gym.Env):
         self.link = link
         self.link_normalized = link_normalized
 
-    def reset(self):
+    def reset(self, seed=None, options=None):
+        # We need the following line to seed self.np_random
+        super().reset(seed=seed)
         # print("resetting environment")
         # Select the routing protocol to run
         select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
@@ -224,8 +229,8 @@ class RemoveLinkEnv(gym.Env):
         # We now set and save the user requirements
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)
-        obs, _, _ = self.get_obs()
-        return obs
+        obs, _, info = self.get_obs()
+        return obs, info
 
     def render(self, mode='console'):
         pass

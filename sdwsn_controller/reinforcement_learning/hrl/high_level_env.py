@@ -14,8 +14,8 @@
 
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-import gym
-from gym import spaces
+import gymnasium as gym
+from gymnasium import spaces
 import numpy as np
 import types
 import os
@@ -66,8 +66,11 @@ class HighLevelEnv(gym.Env):
             network: object,
             max_ch: int,
             max_sf: int,
+            render_mode=None,
             **kwargs
     ) -> None:
+        assert render_mode is None or render_mode in self.metadata["render_modes"]
+        self.render_mode = render_mode
         super(HighLevelEnv, self).__init__()
         self.prev_obs = None
         self.run_in_cooja = kwargs.get('run_in_cooja')
@@ -240,7 +243,7 @@ class HighLevelEnv(gym.Env):
             # print(f"Exception: {e}")
             obs, _, info = self.get_obs()
             # time.sleep(1)
-            return obs, reward, True, info
+            return obs, reward, True, False, info
         # print("I did not catch an exception")
         # if self.run_in_cooja:
         #     # Send the entire TSCH schedule
@@ -260,7 +263,7 @@ class HighLevelEnv(gym.Env):
         # We are done when we reach the maximum number of steps
         reward += obs_reward
         # time.sleep(1)
-        return new_obs, reward, False, info
+        return new_obs, reward, False, False, info
 
     def get_obs(self):
         # Get routing matrix
@@ -298,7 +301,9 @@ class HighLevelEnv(gym.Env):
     def stop(self):
         self.env_running = False
 
-    def reset(self):
+    def reset(self, seed=None, options=None):
+        # We need the following line to seed self.np_random
+        super().reset(seed=seed)
         self.prev_obs = None
         # print("resetting environment")
         # Select the routing protocol to run
@@ -348,7 +353,7 @@ class HighLevelEnv(gym.Env):
         self.link_normalized = 0.5
         obs, _, info = self.get_obs()
         # print(f"Info at reset: {info}")
-        return obs
+        return obs, info
 
     def render(self, mode='console'):
         pass

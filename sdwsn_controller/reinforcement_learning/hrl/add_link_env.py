@@ -32,8 +32,11 @@ class AddLinkEnv(gym.Env):
             network: object,
             max_ch: int,
             max_sf: int,
+            render_mode=None,
             **kwargs
     ) -> None:
+        assert render_mode is None or render_mode in self.metadata["render_modes"]
+        self.render_mode = render_mode
         super(AddLinkEnv, self).__init__()
         self.run_in_cooja = kwargs.get('run_in_cooja')
         # Variable to control the environment initialization
@@ -126,7 +129,7 @@ class AddLinkEnv(gym.Env):
         except Exception as e:
             # print(f"Exception: {e}")
             obs, _, info = self.get_obs()
-            return obs, reward, True, info
+            return obs, reward, True, False, info
         obs, obs_reward, info = self.get_obs()
         # We end the episode if there are not more available timeslots
         ts_avail = common.get_timeslots_available(
@@ -136,7 +139,7 @@ class AddLinkEnv(gym.Env):
             # print("No more available timeslots")
             done = True
         reward += obs_reward
-        return obs, reward, done, info
+        return obs, reward, done, False, info
 
     def get_obs(self):
         obs = common.get_obs_link(network=self.network,
@@ -174,7 +177,9 @@ class AddLinkEnv(gym.Env):
         self.link = link
         self.link_normalized = link_normalized
 
-    def reset(self):
+    def reset(self, seed=None, options=None):
+        # We need the following line to seed self.np_random
+        super().reset(seed=seed)
         # print("resetting environment")
         # Select the routing protocol to run
         select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
@@ -217,8 +222,8 @@ class AddLinkEnv(gym.Env):
         # self.network.tsch_print()
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)
-        obs, _, _ = self.get_obs()
-        return obs
+        obs, _, info = self.get_obs()
+        return obs, info
 
     def render(self, mode='console'):
         pass
