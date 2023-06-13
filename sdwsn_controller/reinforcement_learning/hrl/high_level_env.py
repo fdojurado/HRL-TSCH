@@ -205,7 +205,7 @@ class HighLevelEnv(gym.Env):
                     action, _ = self.add_link_model.predict(
                         self.prev_obs, deterministic=True)
                     # print(f"Action: {action}")
-                    self.prev_obs, action_reward, action_done, action_info = \
+                    self.prev_obs, action_reward, _, _, _ = \
                         self.add_link_env.step(int(action))
                     # print(
                     #     f"Action -> obs: {self.prev_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
@@ -232,7 +232,7 @@ class HighLevelEnv(gym.Env):
                     action, _ = self.rm_link_model.predict(
                         self.prev_obs, deterministic=True)
                     # print(f"Action: {action}")
-                    self.prev_obs, action_reward, action_done, action_info = \
+                    self.prev_obs, action_reward, _, _, _ = \
                         self.rm_link_env.step(int(action))
                     # print(
                     #     f"Action -> obs: {self.prev_obs}, reward: {action_reward} info: {action_info} done: {action_done}")
