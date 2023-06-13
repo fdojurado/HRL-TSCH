@@ -32,9 +32,9 @@ SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 PRE_TRAINED_MODELS_PATH = os.path.normpath(
     os.path.join(SELF_PATH, "pre_trained"))
 ADD_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "add_weighted.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "add.zip"))
 RM_LINK_MODEL_PATH = os.path.normpath(
-    os.path.join(PRE_TRAINED_MODELS_PATH, "remove_weighted.zip"))
+    os.path.join(PRE_TRAINED_MODELS_PATH, "remove.zip"))
 
 action_types = types.SimpleNamespace()
 action_types.ADD_LINK = 0
