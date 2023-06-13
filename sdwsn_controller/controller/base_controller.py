@@ -92,8 +92,7 @@ class BaseController(ABC):
             network=self.network,
             max_ch=config.tsch.max_channel,
             max_sf=config.tsch.max_slotframe,
-            link_src=config.reinforcement_learning.link_src,
-            link_dst=config.reinforcement_learning.link_dst
+            run_in_cooja=config.reinforcement_learning.run_in_cooja
         )
         env = gym.wrappers.TimeLimit(
             env,

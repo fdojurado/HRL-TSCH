@@ -18,35 +18,10 @@ import gymnasium as gym
 from gymnasium import spaces
 import numpy as np
 import random
-from functools import reduce
 
 
 from sdwsn_controller.tsch.schedule import cell_type
-from sdwsn_controller.tsch.random_scheduler import RandomScheduler
-from sdwsn_controller.routing.shortest_path import ShortestPath
-from sdwsn_controller.routing.mst import MinimumSpanningTree
 from sdwsn_controller.reinforcement_learning.hrl import common
-
-ROUTING_PROTOCOLS = {
-    "ShortestPath":  ShortestPath,
-    "MST": MinimumSpanningTree
-}
-
-
-class Slot:
-    def __init__(
-            self,
-            # 0 add, 1 remove
-            # action: int,
-            ch: int,
-            ts: int
-    ) -> None:
-        # assert isinstance(action, int)
-        assert isinstance(ch, int)
-        assert isinstance(ts, int)
-        # self.action = action
-        self.ch = ch
-        self.ts = ts
 
 
 class AddLinkEnv(gym.Env):
@@ -57,13 +32,10 @@ class AddLinkEnv(gym.Env):
             network: object,
             max_ch: int,
             max_sf: int,
-            link_src: int,
-            link_dst: int,
             **kwargs
     ) -> None:
         super(AddLinkEnv, self).__init__()
-        # Set the link to assign the best action
-        self.link = tuple((link_src, link_dst))
+        self.run_in_cooja = kwargs.get('run_in_cooja')
         # Variable to control the environment initialization
         self.env_running = False
         # We need to define explicitly the number of sensor nodes
@@ -73,20 +45,24 @@ class AddLinkEnv(gym.Env):
         # self.max_ts = max_ts
         self.max_ch = max_ch
         self.max_sf = max_sf
-        # Assign prime number to sensor nodes
-        self.nodes_prime_assignments, self.nodes_min, self.nodes_max = \
-            common.nodes_prime_assignments(self.number_sensors)
+        # list of nodes range (1, self.number_sensors+1)
+        self.nodes = list(range(0, self.number_sensors+1))
+        # Max node id in the nodes list
+        self.max_node_id = max(self.nodes)
+        # Min node id in the nodes list
+        self.min_node_id = min(self.nodes)
         # print(
         #     f'Nodes prime assignments: {self.nodes_prime_assignments} \
         #         min: {self.nodes_min} max: {self.nodes_max}')
         # Define action and observation space
+        self.link = None
         self.actions_dict = {}
         count = 0
         # Add and remove actions
         # for action in range(2):
         for ch in range(self.max_ch):
             for ts in range(self.max_sf):
-                self.actions_dict[count] = Slot(ch, ts)
+                self.actions_dict[count] = common.Slot(ch, ts)
                 count += 1
         # Do nothing action
         # self.actions_dict[count] = Slot(2, 0, 0)
@@ -96,9 +72,14 @@ class AddLinkEnv(gym.Env):
         # These are the total of combinations of links, ch, ts
         n_actions = len(self.actions_dict)
         self.action_space = spaces.Discrete(n_actions)
-        # # of TSCH slots + routing
-        self.n_observations = self.max_ch * self.max_sf * 3
-        self.observation_space = spaces.Box(low=0, high=1,
+        # Observation space: routing matrix (No. of sensors x No. of sensors),
+        # TSCH schedule (max_ch x max_sf),
+        # user requirements (alpha, beta, gamma),
+        # normalized power consumption, normalized delay, and
+        # normalized reliability
+        self.n_observations = self.max_ch * self.max_sf * 3 + \
+            (self.number_sensors+1)*(self.number_sensors+1) + 6 + 1
+        self.observation_space = spaces.Box(low=-1, high=1,
                                             shape=(self.n_observations, ), dtype=np.float32)
 
     def step(self, action: int):
@@ -115,15 +96,17 @@ class AddLinkEnv(gym.Env):
         # print(
         #     f"action #: {action} link: {self.link} ch: {ch}, ts: {ts}")
         # Check if the link exist in the routing table, otherwise we penalize
-        if not self.network.routes_link_exist(src=src, dst=dst):
-            return None, -1, True, {}
-        # Match action with the action space
         try:
+            if not self.network.routes_link_exist(src=src, dst=dst):
+                reward -= 1
+                raise Exception("Link does not exist")
+            reward += 1
+            # Match action with the action space
             # We first check if the slot is free across all nodes
             # We dont support overlapping links
             if not self.network.tsch_slot_free(ch=ch, ts=ts):
                 reward -= 1
-                done = True
+                raise Exception("Slot is not free")
             reward += 1
             # We first add the Tx link at the given timeslot
             add_tx = src.tsch_add_link(
@@ -131,79 +114,110 @@ class AddLinkEnv(gym.Env):
             # We penalize the action if the Tx slot cannot be added
             if add_tx is None:
                 reward -= 1
-                done = True
-                raise Exception("cannot add link")
+                raise Exception("Tx slot cannot be added")
             reward += 1
             # Add Rx slot
             add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
             # We penalize the action if the Rx slot cannot be added
             if add_rx is None:
                 reward -= 1
-                done = True
-                raise Exception("cannot add link")
+                raise Exception("Rx slot cannot be added")
             reward += 1
         except Exception as e:
-            pass
-        # All good, we can now run the simulation
-        # The observations is an array of the current TSCH schedule,
-        # user requirements, and power, delay and pdr normalized.
-        obs = common.get_obs_link(network=self.network,
-                                  max_ch=self.max_ch, max_sf=self.max_sf,
-                                  min_value=self.nodes_min, max_value=self.nodes_max,
-                                  nodes_prime_assignments=self.nodes_prime_assignments,
-                                  link=self.link)
-        info = {}
+            # print(f"Exception: {e}")
+            obs, _, info = self.get_obs()
+            return obs, reward, True, info
+        obs, obs_reward, info = self.get_obs()
         # We end the episode if there are not more available timeslots
-        ts_avail_tx = src.tsch_timeslots_available(sf=self.max_sf)
-        ts_avail_rx = dst.tsch_timeslots_available(sf=self.max_sf)
-        ts_avail = ts_avail_tx & ts_avail_rx
-        if ((not np.any(ts_avail)) and not done):
+        ts_avail = common.get_timeslots_available(
+            src=src, dst=dst, max_sf=self.max_sf)
+        if ((not np.any(ts_avail))):
             # self.network.tsch_print()
             # print("No more available timeslots")
             done = True
+        reward += obs_reward
         return obs, reward, done, info
+
+    def get_obs(self):
+        obs = common.get_obs_link(network=self.network,
+                                  max_ch=self.max_ch, max_sf=self.max_sf,
+                                  min_node_id=self.min_node_id,
+                                  max_node_id=self.max_node_id,
+                                  nodes_list=self.nodes,
+                                  link=self.link,
+                                  links_prime_assignments=self.link_prime_assignments,
+                                  link_prime_max=self.link_prime_max,
+                                  link_prime_min=self.link_prime_min)
+        # Get user requirements
+        user_req_obs = np.array(self.controller.user_requirements).flatten()
+        # print(f"user_req_obs: {user_req_obs}")
+        obs = np.append(obs, user_req_obs)
+        # Attach the link to remove
+        obs = np.append(obs, self.link_normalized)
+        # We now save the observations with reward
+        metrics = common.get_reward(controller=self.controller)
+        obs = np.append(obs, metrics['power_normalized'])
+        obs = np.append(obs, metrics['delay_normalized'])
+        obs = np.append(obs, metrics['packet_loss_normalized'])
+        return obs, metrics['reward'], metrics
+
+    def stop(self):
+        self.env_running = False
+
+    def set_link_prime_assignments(self, link_prime_assignments: dict,
+                                   link_prime_min: int, link_prime_max: int):
+        self.link_prime_assignments = link_prime_assignments
+        self.link_prime_min = link_prime_min
+        self.link_prime_max = link_prime_max
+
+    def set_link(self, link: tuple, link_normalized: float):
+        self.link = link
+        self.link_normalized = link_normalized
 
     def reset(self):
         # print("resetting environment")
         # Select the routing protocol to run
-        select_routing_protocol = random.choice(list(ROUTING_PROTOCOLS))
+        select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
         # print(f"selected routing protocol: {select_routing_protocol}")
         # Set the routing protocol
-        routing_protocol_class = ROUTING_PROTOCOLS[select_routing_protocol]
+        routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
         # Reset the state of the environment to an initial state
         self.controller.router = routing_protocol_class(self.network)
         if not self.env_running:
+            self.env_running = True
             self.controller.reset()
             self.controller.wait()
         # We get the network links, useful when calculating the routing
         G = self.controller.get_network_links()
+        # Set link prime numbers
+        self.link_prime_assignments, \
+            self.link_prime_min, self.link_prime_max = \
+            common.links_prime_assignments(
+                G.edges)
         # Run the ShortestPath algorithm with the current links
         self.paths = self.controller.compute_routes(G)
-        # Set the initial SF size, this has to be greater that the # sensors
+        # Select a link to add from the routes links in the network
+        self.link = random.choice(self.network.routes_links())
+        if self.link not in self.link_prime_assignments:
+            # print(f"link {self.link} not in link_prime_assignments")
+            self.link_aux = (self.link[1], self.link[0])
+            self.link_normalized = common.normalize(
+                self.link_prime_assignments[self.link_aux],
+                self.link_prime_max,
+                self.link_prime_min)
+        else:
+            self.link_normalized = common.normalize(
+                self.link_prime_assignments[self.link],
+                self.link_prime_max,
+                self.link_prime_min)
         # We now set the TSCH schedules for the current routing
+        # Randomly select the number of links to add
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, link=self.link, num_links=1)
-        if not self.env_running:
-            self.env_running = True
-            # We now set and save the user requirements
-            balanced = (0.4, 0.3, 0.3)
-            energy = (0.8, 0.1, 0.1)
-            delay = (0.1, 0.8, 0.1)
-            reliability = (0.1, 0.1, 0.8)
-            user_req = [balanced, energy, delay, reliability]
-            select_user_req = random.choice(user_req)
-            self.controller.user_requirements = select_user_req
-            # Send the entire routes
-            self.controller.send_routes()
-            # Send the entire TSCH schedule
-            self.controller.send_tsch_schedules()
-            # Wait for the network to settle
-            self.controller.wait()
-        obs = common.get_obs_link(network=self.network,
-                                  max_ch=self.max_ch, max_sf=self.max_sf,
-                                  min_value=self.nodes_min, max_value=self.nodes_max,
-                                  nodes_prime_assignments=self.nodes_prime_assignments,
-                                  link=self.link)
+            self.paths, self.max_sf, link=self.link, num_links=3)
+        # self.network.tsch_print()
+        self.controller.user_requirements = random.choice(
+            common.user_requirements.ALL)
+        obs, _, _ = self.get_obs()
         return obs
 
     def render(self, mode='console'):

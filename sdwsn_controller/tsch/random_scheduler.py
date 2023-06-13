@@ -66,7 +66,6 @@ class RandomScheduler(TSCHScheduler):
         #              sf size {current_sf_size}')
         link = kwargs.get('link', None)
         nums_links = kwargs.get('num_links', 1)
-        max_redundant_links = 2
         links_added = []
         self.network.tsch_clear()
         self.network.tsch_slotframe_size = current_sf_size
@@ -86,15 +85,25 @@ class RandomScheduler(TSCHScheduler):
                         self.add_random_link(
                             tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
                         # Add redundant links
-                        if link == (tx_node.id, rx_node.id):
-                            if nums_links > 1:
-                                for _ in range(nums_links-1):
+                        if link is not None:
+                            if link == (tx_node.id, rx_node.id):
+                                if nums_links > 1:
+                                    for _ in range(nums_links-1):
+                                        self.add_random_link(
+                                            tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
+                            else:
+                                rand_number = random.uniform(0, 1)
+                                while (rand_number < 0.8 and
+                                       redundant_link < nums_links-1):
+                                    # print("adding a redundant link")
+                                    redundant_link += 1
                                     self.add_random_link(
                                         tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
+                                    rand_number = random.uniform(0, 1)
                         else:
                             rand_number = random.uniform(0, 1)
                             while (rand_number < 0.5 and
-                                   redundant_link < max_redundant_links):
+                                   redundant_link < nums_links):
                                 # print("adding a redundant link")
                                 redundant_link += 1
                                 self.add_random_link(

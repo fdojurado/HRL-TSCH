@@ -74,10 +74,10 @@ class EmulatedRewardProcessing(RewardProcessing):
         # Get the normalized average delay for this cycle
         delay_wam, delay_mean, delay_normalized = self.__get_network_delay()
         # Get the normalized average pdr for this cycle
-        pdr_wam, pdf_mean = self.__get_network_pdr()
+        pdr_wam, pdr_mean = self.__get_network_pdr()
         # Calculate the reward
         reward = 2-1*(alpha*power_normalized+beta *
-                      delay_normalized+(1-delta*pdr_wam))
+                      delay_normalized+delta*(1-pdr_mean))
         info = {
             "timestamp": sample_time,
             "alpha": alpha,
@@ -90,11 +90,25 @@ class EmulatedRewardProcessing(RewardProcessing):
             'delay_mean': delay_mean,
             'delay_normalized': delay_normalized,
             'pdr_wam': pdr_wam,
-            'pdr_mean': pdf_mean,
+            'pdr_mean': pdr_mean,
             'current_sf_len': self.__network.tsch_slotframe_size,
             'last_ts_in_schedule': self.__network.tsch_last_ts(),
             'reward': reward
         }
+        # Print table with all the info
+
+        def calculated_reward_table(samples):
+            table = Table(title="Calculated reward information")
+            table.add_column("info", justify="center", style="magenta")
+            table.add_column("Value",
+                             justify="center", style="green")
+            for key, value in samples.items():
+                table.add_row(key, str(value))
+            return table
+
+        logger.debug(
+            f"Calculated reward information \
+                \n{common.log_table(calculated_reward_table(info))}")
         return info
 
     def __get_network_power_consumption(self):
@@ -129,7 +143,7 @@ class EmulatedRewardProcessing(RewardProcessing):
         power_wam, power_mean = self.__power_weighted_arithmetic_mean(
             power_samples)
         # We now need to normalize the power WAM
-        normalized_power = self.__power_norm_offset + ((power_wam - self.__power_min) /
+        normalized_power = self.__power_norm_offset + ((power_mean - self.__power_min) /
                                                        (self.__power_max-self.__power_min))
         logger.debug(f'normalized power {normalized_power}')
         return power_wam, power_mean, normalized_power
@@ -206,7 +220,7 @@ class EmulatedRewardProcessing(RewardProcessing):
         delay_wam, delay_mean = self.__delay_weighted_arithmetic_mean(
             delay_samples)
         # We now need to normalize the power WAM
-        normalized_delay = self.__delay_norm_offset + ((delay_wam - self.__delay_min) /
+        normalized_delay = self.__delay_norm_offset + ((delay_mean - self.__delay_min) /
                                                        (self.__delay_max-self.__delay_min))
         logger.debug(f'normalized delay {normalized_delay}')
         return delay_wam, delay_mean, normalized_delay
@@ -280,6 +294,7 @@ class EmulatedRewardProcessing(RewardProcessing):
             pdr_samples)
         logger.debug(f'normalized pdr {pdr_wam}')
         pdr_wam = pdr_wam - self.__reliability_norm_offset
+        pdr_mean = pdr_mean - self.__reliability_norm_offset
         return pdr_wam, pdr_mean
 
     def __pdr_weighted_arithmetic_mean(self, pdr_samples):

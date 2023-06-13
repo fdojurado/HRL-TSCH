@@ -19,13 +19,14 @@ from sdwsn_controller.sink_communication.sink_serial import SinkSerial
 from sdwsn_controller.reinforcement_learning.reward_processing \
     import EmulatedRewardProcessing
 from sdwsn_controller.reinforcement_learning.numerical_reward_processing import NumericalRewardProcessing
+from sdwsn_controller.reinforcement_learning.hrl_reward_processing import HierarchicalRLRewardProcessing
 from sdwsn_controller.config.performance_metrics import \
     PERFORMANCEMETRICSConfig
 from sdwsn_controller.config.reinforcement_learning import REINFORCEMENTLEARNINGConfig
 from sdwsn_controller.reinforcement_learning.env import SlotFrameEnv
 from sdwsn_controller.reinforcement_learning.hrl.add_link_env import AddLinkEnv
 from sdwsn_controller.reinforcement_learning.hrl.remove_link_env import RemoveLinkEnv
-from sdwsn_controller.reinforcement_learning.rl_tsch_scheduler_env import RLTSCHSchedulerEnv
+from sdwsn_controller.reinforcement_learning.hrl.high_level_env import HighLevelEnv
 
 
 from sdwsn_controller.tsch.contention_free_scheduler import ContentionFreeScheduler
@@ -49,7 +50,8 @@ from pathlib import Path
 
 REWARD_PROCESSORS = {
     'EmulatedRewardProcessing': EmulatedRewardProcessing,
-    "NumericalRewardProcessing": NumericalRewardProcessing
+    "NumericalRewardProcessing": NumericalRewardProcessing,
+    "HierarchicalRLRewardProcessing": HierarchicalRLRewardProcessing
 }
 
 SINK_COMMUNICATION = {
@@ -69,7 +71,7 @@ ROUTING_ALGO = {
 
 ENV = {
     "slotframeEnv": SlotFrameEnv,
-    "RLTSCHSchedulerEnv": RLTSCHSchedulerEnv,
+    "HighLevelEnv": HighLevelEnv,
     "AddLinkEnv": AddLinkEnv,
     "RemoveLinkEnv": RemoveLinkEnv
 }

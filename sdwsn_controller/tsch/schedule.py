@@ -58,6 +58,33 @@ class TSCHScheduleTable():
                 return True
         return False
 
+    def get_all_rx(self) -> list[TSCHSchedule]:
+        rx_list = []
+        for schedule in self.tsch_schedules.values():
+            if schedule.schedule_type == cell_type.UC_RX:
+                rx_list.append(schedule)
+        return rx_list
+
+    def get_all_tx(self) -> list[TSCHSchedule]:
+        tx_list = []
+        for schedule in self.tsch_schedules.values():
+            if schedule.schedule_type == cell_type.UC_TX:
+                tx_list.append(schedule)
+        return tx_list
+
+    def count_type_cell(self, type_cell: int) -> int:
+        counter = 0
+        for schedule in self.tsch_schedules.values():
+            if schedule.schedule_type == type_cell:
+                counter += 1
+        return counter
+
+    def get_num_tx(self) -> int:
+        return self.count_type_cell(cell_type.UC_TX)
+
+    def get_num_rx(self) -> int:
+        return self.count_type_cell(cell_type.UC_RX)
+
     def get_number_of_links_to(self, dst_id: int) -> int:
         counter = 0
         for schedule in self.tsch_schedules.values():
