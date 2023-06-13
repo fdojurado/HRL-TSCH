@@ -331,17 +331,19 @@ class HighLevelEnv(gym.Env):
             link_prime_max=self.link_prime_max)
         # Run the ShortestPath algorithm with the current links
         self.paths = self.controller.compute_routes(G)
-        # Set the initial SF size, this has to be greater that the # sensors
+        # We now set and save the user requirements
+        user_req = random.choice(
+            common.user_requirements.ALL)
+        self.controller.user_requirements = user_req
         # We now set the TSCH schedules for the current routing
-        # Randomly select the number of links to add
-        num_links = random.randint(1, 7)
+        if user_req == common.user_requirements.ENERGY:
+            num_links = random.randint(5, 7)
+        else:
+            # Randomly select the number of links to add
+            num_links = random.randint(1, 2)
         self.controller.compute_tsch_schedule(
             self.paths, self.max_sf, num_links=num_links)
         # self.network.tsch_print()
-        # We now set and save the user requirements
-        # We now set and save the user requirements
-        self.controller.user_requirements = random.choice(
-            common.user_requirements.ALL)
         # print(f"user requirements: {self.controller.user_requirements}")
         self.link_normalized = 0.5
         obs, _, info = self.get_obs()
