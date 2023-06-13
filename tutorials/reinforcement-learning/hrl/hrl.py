@@ -97,7 +97,7 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
                         learning_starts=5000,
                         tensorboard_log=tensorlog,
                         verbose=1)
-            model.learn(total_timesteps=int(500e3),
+            model.learn(total_timesteps=int(700e3),
                         tb_log_name='training', callback=callback)
         # Parameters for the remove link env
         if type_of_env == 'remove':
@@ -114,7 +114,7 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
                         learning_starts=5000,
                         tensorboard_log=tensorlog,
                         verbose=1)
-            model.learn(total_timesteps=int(500e3),
+            model.learn(total_timesteps=int(700e3),
                         tb_log_name='training', callback=callback)
         # Parameters for the high level env
         if type_of_env == 'high_level':
@@ -132,7 +132,7 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
                         tensorboard_log=tensorlog,
                         verbose=1)
 
-            model.learn(total_timesteps=int(500e3),
+            model.learn(total_timesteps=int(700e3),
                         tb_log_name='training', callback=callback)
         # Let's save the model
         # path = "".join([monitor_log_dir, "dqn_link_2_1_sdwsn"])
