@@ -244,17 +244,13 @@ class HighLevelEnv(gym.Env):
             obs, _, info = self.get_obs()
             # time.sleep(1)
             return obs, reward, True, False, info
-        # print("I did not catch an exception")
-        # if self.run_in_cooja:
-        #     # Send the entire TSCH schedule
-        #     self.controller.send_tsch_schedules()
-        #     # Wait for the network to settle
-        #     self.controller.wait()
-        #     # Get the observations
-        #     new_obs, reward_high_level = self.get_obs()
-        #     # We add the reward of the action
-        #     reward = reward_high_level
-        # else:
+        # Let's decide if we run the environment in Cooja or not
+        if self.run_in_cooja:
+            # Send the entire TSCH schedule
+            self.controller.send_tsch_schedules()
+            # Wait for the network to settle
+            self.controller.wait()
+        # Get the new observation
         new_obs, obs_reward, info = self.get_obs()
         # print(f" new reward: {reward_obs}, action reward: {action_reward}")
         # We are done when we reach the maximum number of steps or
@@ -348,6 +344,12 @@ class HighLevelEnv(gym.Env):
             num_links = random.randint(1, 2)
         self.controller.compute_tsch_schedule(
             self.paths, self.max_sf, num_links=num_links)
+        # If we are running the environment in Cooja, we need to send the
+        # TSCH schedules
+        if self.run_in_cooja:
+            self.controller.send_tsch_schedules()
+            # Wait for the network to settle
+            self.controller.wait()
         # self.network.tsch_print()
         # print(f"user requirements: {self.controller.user_requirements}")
         self.link_normalized = 0.5

@@ -20,6 +20,8 @@ from datetime import datetime
 from sdwsn_controller.common import common
 from sdwsn_controller.reinforcement_learning.reward_processing import \
     RewardProcessing
+from sdwsn_controller.reinforcement_learning.reward_processing import \
+    get_network_power_consumption, get_network_delay, get_network_pdr
 from sdwsn_controller.node.node import Node
 from rich.table import Table
 import numpy as np
@@ -39,6 +41,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
     ):
         self.__name = "Hierarchical RL Reward Processing"
         self.__network = kwargs.get("network")
+        self.__run_in_cooja = config.reinforcement_learning.run_in_cooja
 
         super().__init__()
 
@@ -81,12 +84,27 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         reward = 2-1 * (alpha * normalized_network_energy +
                         beta * normalized_network_delay +
                         delta * normalized_packet_loss)
+        # Lets attach the real network performance metrics
+        # when the network runs in Cooja
+        if self.__run_in_cooja:
+            _, cooja_network_energy, _ = \
+                get_network_power_consumption(network=self.__network)
+            _, cooja_network_delay, _ = get_network_delay(
+                network=self.__network)
+            _, cooja_network_packet_loss = get_network_pdr(
+                network=self.__network)
+            cooja_network_packet_loss = 1 - cooja_network_packet_loss
+        else:
+            cooja_network_energy = 0
+            cooja_network_delay = 0
+            cooja_network_packet_loss = 0
+
         # print(f"Reward: {reward}")
         info = {
             "timestamp": sample_time,
             "alpha": alpha,
             "beta": beta,
-            "delta": delta,
+            "gamma": delta,
             'power': network_energy,
             'power_normalized': normalized_network_energy,
             'delay': network_delay,
@@ -95,6 +113,9 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
             'packet_loss_normalized': normalized_packet_loss,
             'current_sf_len': self.__network.tsch_slotframe_size,
             'last_ts_in_schedule': self.__network.tsch_last_ts(),
+            'cooja_power': cooja_network_energy,
+            'cooja_delay': cooja_network_delay,
+            'cooja_packet_loss': cooja_network_packet_loss,
             'reward': reward
         }
         return info

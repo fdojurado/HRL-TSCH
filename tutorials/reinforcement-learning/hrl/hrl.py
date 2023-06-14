@@ -21,6 +21,7 @@
 import os
 import sys
 import argparse
+import pandas as pd
 
 from sdwsn_controller.config import SDWSNControllerConfig, CONTROLLERS
 from sdwsn_controller.reinforcement_learning.wrappers\
@@ -163,18 +164,39 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
 
 def evaluation(env, model_path, controller):
     model = DQN.load(model_path, env=env)
-
+    # Create a pandas dataframe to store the results
+    # The columns are alpha, beta, gamma,
+    # action, info['power], info['cooja_power'],
+    # info['delay'], info['cooja_delay'], info['packet_loss'],
+    # info['cooja_packet_loss'], reward, done
+    column_names = ['alpha', 'beta', 'gamma',
+                    'action', 'power', 'cooja_power', 'delay',
+                    'cooja_delay', 'packet_loss',
+                    'cooja_packet_loss', 'reward',
+                    'done']
+    df = pd.DataFrame(columns=column_names)
     # Test the trained agent
     len_avg = 0
     reward_avg = 0
     episodes = 10
     for i in range(episodes):
+        # Clear the DataFrame by dropping all rows
+        df = df.drop(df.index)
         # Pandas df to store results at each iteration
-        obs, _ = env.reset()
+        obs, info = env.reset()
         controller.network.tsch_print()
         # Link to add/remove
         link = env.link
         print(f'Link at reset: {link}')
+        # Add the initial observation to the dataframe
+        results = [info['alpha'], info['beta'], info['gamma'],
+                   'reset', info['power'], info['cooja_power'],
+                   info['delay'], info['cooja_delay'],
+                   info['packet_loss'], info['cooja_packet_loss'],
+                   0, False]
+        results_df = pd.DataFrame([results], columns=column_names)
+        df = pd.concat([df, results_df], ignore_index=True)
+        print(df.to_string())
         # print(f'Observation: {obs}')
         # controller.user_requirements = (1, 0, 0)
         done = False
@@ -185,8 +207,18 @@ def evaluation(env, model_path, controller):
             print("Action:", action)
             obs, reward, done_action, truncated, info = env.step(int(action))
             done = True if done_action or truncated else False
-            print(f"obs: {obs}, reward: {reward} info: {info} done: {done}")
+            # Concatenate the results to the pandas dataframe
+            results = [info['alpha'], info['beta'], info['gamma'],
+                       action, info['power'], info['cooja_power'],
+                       info['delay'], info['cooja_delay'],
+                       info['packet_loss'], info['cooja_packet_loss'],
+                       reward, done]
+            results_df = pd.DataFrame([results], columns=column_names)
+            df = pd.concat([df, results_df], ignore_index=True)
+            # print(f"obs: {obs}, reward: {reward} info: {info} done: {done}")
             controller.network.tsch_print()
+            # Print the pandas dataframe
+            print(df.to_string())
             # Get last observations non normalized
             acc_reward += reward
             # Add row to DataFrame

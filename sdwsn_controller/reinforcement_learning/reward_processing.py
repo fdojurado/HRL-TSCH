@@ -70,11 +70,20 @@ class EmulatedRewardProcessing(RewardProcessing):
     def calculate_reward(self, alpha, beta, delta, _) -> dict:
         sample_time = datetime.now().timestamp() * 1000.0
         # Get the normalized average power consumption for this cycle
-        power_wam, power_mean, power_normalized = self.__get_network_power_consumption()
+        power_wam, power_mean, power_normalized = \
+            get_network_power_consumption(self.__network,
+                                          self.__power_norm_offset,
+                                          self.__power_min,
+                                          self.__power_max)
         # Get the normalized average delay for this cycle
-        delay_wam, delay_mean, delay_normalized = self.__get_network_delay()
+        delay_wam, delay_mean, delay_normalized = get_network_delay(
+            self.__network,
+            self.__delay_norm_offset,
+            self.__delay_min,
+            self.__delay_max)
         # Get the normalized average pdr for this cycle
-        pdr_wam, pdr_mean = self.__get_network_pdr()
+        pdr_wam, pdr_mean = get_network_pdr(self.__network,
+                                            self.__reliability_norm_offset)
         # Calculate the reward
         reward = 2-1*(alpha*power_normalized+beta *
                       delay_normalized+delta*(1-pdr_mean))
@@ -111,231 +120,253 @@ class EmulatedRewardProcessing(RewardProcessing):
                 \n{common.log_table(calculated_reward_table(info))}")
         return info
 
-    def __get_network_power_consumption(self):
-        # Variable to keep track of the number of energy consumption samples
-        power_samples = {}
-        # We first loop through all sensor nodes
-        for node in self.__network.nodes.values():
-            # Get all samples from the start of the network configuration
-            if node.id != 1 and node.id != 0:
-                # node.energy_print()
-                power_samples.update(
-                    {node: node.energy_get_last()})
 
-        def power_samples_table(samples):
-            table = Table(title="Power samples")
-            table.add_column("Sensor node", justify="center", style="magenta")
-            table.add_column("Avg. power consumption [mW]",
-                             justify="center", style="green")
-            sum_energy = 0
-            for key in samples:
-                energy = samples.get(key)
-                table.add_row(key.sid, str(energy))
-                sum_energy += energy
-            # Table add avg. at the end
-            table.add_row("Average", str(sum_energy/len(samples)))
-            return table
+def get_network_power_consumption(network,
+                                  power_norm_offset: int = 0,
+                                  power_min: int = 0,
+                                  power_max: int = 0):
+    # Variable to keep track of the number of energy consumption samples
+    power_samples = {}
+    # We first loop through all sensor nodes
+    for node in network.nodes.values():
+        # Get all samples from the start of the network configuration
+        if node.id != 1 and node.id != 0:
+            # node.energy_print()
+            power_samples.update(
+                {node: node.energy_get_last()})
 
-        logger.debug(
-            f"Power samples (SF: {self.__network.tsch_slotframe_size}) \
-                \n{common.log_table(power_samples_table(power_samples))}")
-        # We now need to compute the weighted arithmetic mean
-        power_wam, power_mean = self.__power_weighted_arithmetic_mean(
-            power_samples)
-        # We now need to normalize the power WAM
-        normalized_power = self.__power_norm_offset + ((power_mean - self.__power_min) /
-                                                       (self.__power_max-self.__power_min))
-        logger.debug(f'normalized power {normalized_power}')
-        return power_wam, power_mean, normalized_power
+    def power_samples_table(samples):
+        table = Table(title="Power samples")
+        table.add_column("Sensor node", justify="center", style="magenta")
+        table.add_column("Avg. power consumption [mW]",
+                         justify="center", style="green")
+        sum_energy = 0
+        for key in samples:
+            energy = samples.get(key)
+            table.add_row(key.sid, str(energy))
+            sum_energy += energy
+        # Table add avg. at the end
+        table.add_row("Average", str(sum_energy/len(samples)))
+        return table
 
-    def __power_weighted_arithmetic_mean(self, power_samples):
-        weights = []
-        all_power_samples = []
-        for key in power_samples:
-            node = key
-            power = power_samples.get(key)
-            all_power_samples.append(power)
-            logger.debug(f'Finding the WAM of {node.id} with power {power}')
-            weight = self.__power_compute_wam_weight(node)
-            weights.append(weight)
-        logger.debug(f'power all weights {weights}')
-        weights_np = np.array(weights)
-        sum_weights = weights_np.sum()
-        # logger.info(f'sum of weights {sum_weights}')
-        normalized_weights = weights_np/sum_weights
-        logger.debug(f'normalized weights {normalized_weights}')
-        all_power = np.array(all_power_samples)
-        all_power_transpose = np.transpose(all_power)
-        # logger.info(f'transpose all power {all_power_transpose}')
-        # WAM
-        wam = np.dot(normalized_weights, all_power_transpose)
-        # Overall network mean
-        normal_mean = all_power.sum()/len(all_power_samples)
-        logger.debug(f'power network WAM {wam} normal mean {normal_mean}')
-        return wam, normal_mean
+    logger.debug(
+        f"Power samples (SF: {network.tsch_slotframe_size}) \
+            \n{common.log_table(power_samples_table(power_samples))}")
+    # We now need to compute the weighted arithmetic mean
+    power_wam, power_mean = power_weighted_arithmetic_mean(
+        network=network, power_samples=power_samples)
+    # We now need to normalize the power WAM
+    if power_max == 0:
+        normalized_power = power_norm_offset + power_mean
+    else:
+        normalized_power = power_norm_offset + ((power_mean - power_min) /
+                                                (power_max-power_min))
+    logger.debug(f'normalized power {normalized_power}')
+    return power_wam, power_mean, normalized_power
 
-    def __power_compute_wam_weight(self, node):
-        # Let's first get the rank of the sensor node
-        node_rank = node.rank
-        # Get the value of the greatest rank of the network
-        last_rank = self.__network.nodes_last_rank()
-        # Let's get the number of neighbors
-        num_nbr = node.neighbors_len()
-        # Get the total number of sensor nodes
-        N = self.__network.nodes_size()
-        # Calculate the weight
-        weight = 0.9 * (node_rank/last_rank) + 0.1 * (num_nbr/N)
-        logger.debug(
-            f'computing WAM of node {node.id} rank {node_rank} num nbr {num_nbr} N {N} weight {weight}')
-        return weight
 
-    def __get_network_delay(self):
-        # Variable to keep track of the number of delay samples
-        delay_samples = {}
-        # We first loop through all sensor nodes
-        for node in self.__network.nodes.values():
-            # Get all samples from the start of the network configuration
-            if node.id != 1 and node.id != 0:
-                # node.delay_print()
-                delay_samples.update(
-                    {node: node.delay_get_average()})
+def power_weighted_arithmetic_mean(network, power_samples):
+    weights = []
+    all_power_samples = []
+    for key in power_samples:
+        node = key
+        power = power_samples.get(key)
+        all_power_samples.append(power)
+        logger.debug(f'Finding the WAM of {node.id} with power {power}')
+        weight = power_compute_wam_weight(network=network, node=node)
+        weights.append(weight)
+    logger.debug(f'power all weights {weights}')
+    weights_np = np.array(weights)
+    sum_weights = weights_np.sum()
+    # logger.info(f'sum of weights {sum_weights}')
+    normalized_weights = weights_np/sum_weights
+    logger.debug(f'normalized weights {normalized_weights}')
+    all_power = np.array(all_power_samples)
+    all_power_transpose = np.transpose(all_power)
+    # logger.info(f'transpose all power {all_power_transpose}')
+    # WAM
+    wam = np.dot(normalized_weights, all_power_transpose)
+    # Overall network mean
+    normal_mean = all_power.sum()/len(all_power_samples)
+    logger.debug(f'power network WAM {wam} normal mean {normal_mean}')
+    return wam, normal_mean
 
-        def delay_samples_table(samples):
-            table = Table(title="Delay samples")
-            table.add_column("Sensor node", justify="center", style="magenta")
-            table.add_column("Avg. delay [ms]",
-                             justify="center", style="green")
-            sum_delay = 0
-            for key in samples:
-                delay = samples.get(key)
-                table.add_row(key.sid, str(delay))
-                sum_delay += delay
-            table.add_row("Average", str(sum_delay/len(samples)))
-            return table
 
-        logger.debug(
-            f"Delay samples (SF: {self.__network.tsch_slotframe_size})\
-                \n{common.log_table(delay_samples_table(delay_samples))}")
-        # We now need to compute the weighted arithmetic mean
-        delay_wam, delay_mean = self.__delay_weighted_arithmetic_mean(
-            delay_samples)
-        # We now need to normalize the power WAM
-        normalized_delay = self.__delay_norm_offset + ((delay_mean - self.__delay_min) /
-                                                       (self.__delay_max-self.__delay_min))
-        logger.debug(f'normalized delay {normalized_delay}')
-        return delay_wam, delay_mean, normalized_delay
+def power_compute_wam_weight(network, node):
+    # Let's first get the rank of the sensor node
+    node_rank = node.rank
+    # Get the value of the greatest rank of the network
+    last_rank = network.nodes_last_rank()
+    # Let's get the number of neighbors
+    num_nbr = node.neighbors_len()
+    # Get the total number of sensor nodes
+    N = network.nodes_size()
+    # Calculate the weight
+    weight = 0.9 * (node_rank/last_rank) + 0.1 * (num_nbr/N)
+    logger.debug(
+        f'computing WAM of node {node.id} rank {node_rank} num nbr {num_nbr} N {N} weight {weight}')
+    return weight
 
-    def __delay_weighted_arithmetic_mean(self, delay_samples):
-        weights = []
-        all_delay_samples = []
-        for key in delay_samples:
-            node = key
-            delay = delay_samples.get(key)
-            all_delay_samples.append(delay)
-            logger.debug(f'Finding the WAM of {node.id} with delay {delay}')
-            weight = self.__delay_compute_wam_weight(node)
-            weights.append(weight)
-        logger.debug(f'delay all weights {weights}')
-        weights_np = np.array(weights)
-        sum_weights = weights_np.sum()
-        logger.debug(f'sum of weights {sum_weights}')
-        normalized_weights = weights_np/sum_weights
-        logger.debug(f'normalized weights {normalized_weights}')
-        all_delay = np.array(all_delay_samples)
-        all_delay_transpose = np.transpose(all_delay)
-        # logger.info(f'transpose all delay {all_delay_transpose}')
-        # WAM
-        wam = np.dot(normalized_weights, all_delay_transpose)
-        # Overall network mean
-        normal_mean = all_delay.sum()/len(all_delay_samples)
-        logger.debug(f'delay network WAM {wam} normal mean {normal_mean}')
-        return wam, normal_mean
 
-    def __delay_compute_wam_weight(self, node):
-        # We assume that the wight depends on the rank
-        # Let's get the rank of the sensor node
-        node_rank = node.rank
-        # Get the value of the greatest rank of the network
-        last_rank = self.__network.nodes_last_rank()
-        # Calculate the weight
-        weight = 1 - node_rank/(last_rank+1)
-        logger.debug(
-            f'computing WAM of node {node.id} rank {node_rank} weight {weight}')
-        return weight
+def get_network_delay(network,
+                      delay_norm_offset: int = 0,
+                      delay_min: int = 0,
+                      delay_max: int = 0):
+    # Variable to keep track of the number of delay samples
+    delay_samples = {}
+    # We first loop through all sensor nodes
+    for node in network.nodes.values():
+        # Get all samples from the start of the network configuration
+        if node.id != 1 and node.id != 0:
+            # node.delay_print()
+            delay_samples.update(
+                {node: node.delay_get_average()})
 
-    def __get_network_pdr(self):
-        # Variable to keep track of the number of pdr samples
-        pdr_samples = {}
-        # We first loop through all sensor nodes
-        for node in self.__network.nodes.values():
-            # Get all samples from the start of the network configuration
-            if node.id != 1 and node.id != 0:
-                # node.pdr_print()
-                pdr_samples.update(
-                    {node: node.pdr_get_average()})
+    def delay_samples_table(samples):
+        table = Table(title="Delay samples")
+        table.add_column("Sensor node", justify="center", style="magenta")
+        table.add_column("Avg. delay [ms]",
+                         justify="center", style="green")
+        sum_delay = 0
+        for key in samples:
+            delay = samples.get(key)
+            table.add_row(key.sid, str(delay))
+            sum_delay += delay
+        table.add_row("Average", str(sum_delay/len(samples)))
+        return table
 
-        def pdr_samples_table(samples):
-            table = Table(title="PDR samples")
-            table.add_column("Sensor node", justify="center", style="magenta")
-            table.add_column("Avg. PDR",
-                             justify="center", style="green")
-            sum_pdr = 0
-            for key in samples:
-                pdr = samples.get(key)
-                table.add_row(key.sid, str(pdr))
-                sum_pdr += pdr
-            table.add_row("Average", str(sum_pdr/len(samples)))
-            return table
+    logger.debug(
+        f"Delay samples (SF: {network.tsch_slotframe_size})\
+            \n{common.log_table(delay_samples_table(delay_samples))}")
+    # We now need to compute the weighted arithmetic mean
+    delay_wam, delay_mean = delay_weighted_arithmetic_mean(
+        network=network, delay_samples=delay_samples)
+    # We now need to normalize the power WAM
+    if delay_max == 0:
+        normalized_delay = delay_norm_offset + delay_mean
+    else:
+        normalized_delay = delay_norm_offset + ((delay_mean - delay_min) /
+                                                (delay_max-delay_min))
+    logger.debug(f'normalized delay {normalized_delay}')
+    return delay_wam, delay_mean, normalized_delay
 
-        logger.debug(
-            f"PDR samples (SF: {self.__network.tsch_slotframe_size})\n{common.log_table(pdr_samples_table(pdr_samples))}")
-        # We now need to compute the weighted arithmetic mean
-        pdr_wam, pdr_mean = self.__pdr_weighted_arithmetic_mean(
-            pdr_samples)
-        logger.debug(f'normalized pdr {pdr_wam}')
-        pdr_wam = pdr_wam - self.__reliability_norm_offset
-        pdr_mean = pdr_mean - self.__reliability_norm_offset
-        return pdr_wam, pdr_mean
 
-    def __pdr_weighted_arithmetic_mean(self, pdr_samples):
-        weights = []
-        all_pdr_samples = []
-        for key in pdr_samples:
-            node = key
-            pdr = pdr_samples.get(key)
-            all_pdr_samples.append(pdr)
-            logger.debug(f'Finding the WAM of {node.id} with delay {pdr}')
-            weight = self.__pdr_compute_wam_weight(node)
-            weights.append(weight)
-        logger.debug(f'pdr all weights {weights}')
-        weights_np = np.array(weights)
-        sum_weights = weights_np.sum()
-        # logger.info(f'sum of weights {sum_weights}')
-        normalized_weights = weights_np/sum_weights
-        logger.debug(f'normalized weights {normalized_weights}')
-        all_pdr = np.array(all_pdr_samples)
-        all_pdr_transpose = np.transpose(all_pdr)
-        # logger.info(f'transpose all pdr {all_pdr_transpose}')
-        # WAM
-        wam = np.dot(normalized_weights, all_pdr_transpose)
-        # Overall network mean
-        normal_mean = all_pdr.sum()/len(all_pdr_samples)
-        logger.debug(f'pdr network WAM {wam} normal mean {normal_mean}')
-        return wam, normal_mean
+def delay_weighted_arithmetic_mean(network, delay_samples):
+    weights = []
+    all_delay_samples = []
+    for key in delay_samples:
+        node = key
+        delay = delay_samples.get(key)
+        all_delay_samples.append(delay)
+        logger.debug(f'Finding the WAM of {node.id} with delay {delay}')
+        weight = delay_compute_wam_weight(network=network, node=node)
+        weights.append(weight)
+    logger.debug(f'delay all weights {weights}')
+    weights_np = np.array(weights)
+    sum_weights = weights_np.sum()
+    logger.debug(f'sum of weights {sum_weights}')
+    normalized_weights = weights_np/sum_weights
+    logger.debug(f'normalized weights {normalized_weights}')
+    all_delay = np.array(all_delay_samples)
+    all_delay_transpose = np.transpose(all_delay)
+    # logger.info(f'transpose all delay {all_delay_transpose}')
+    # WAM
+    wam = np.dot(normalized_weights, all_delay_transpose)
+    # Overall network mean
+    normal_mean = all_delay.sum()/len(all_delay_samples)
+    logger.debug(f'delay network WAM {wam} normal mean {normal_mean}')
+    return wam, normal_mean
 
-    def __pdr_compute_wam_weight(self, node):
-        # We assume that the wight depends on the rank of
-        # the node and the number of NBRs
-        # Let's first get the rank of the sensor node
-        node_rank = node.rank
-        # Get the value of the greatest rank of the network
-        last_rank = self.__network.nodes_last_rank()
-        # Let's get the number of neighbors
-        num_nbr = node.neighbors_len()
-        # Get the total number of sensor nodes
-        N = self.__network.nodes_size()
-        # Calculate the weight
-        weight = 0.9 * (node_rank/last_rank) + 0.1 * (num_nbr/N)
-        logger.debug(
-            f'computing pdr WAM of node {node.id} rank {node_rank} num nbr {num_nbr} N {N} weight {weight}')
-        return weight
+
+def delay_compute_wam_weight(network, node):
+    # We assume that the wight depends on the rank
+    # Let's get the rank of the sensor node
+    node_rank = node.rank
+    # Get the value of the greatest rank of the network
+    last_rank = network.nodes_last_rank()
+    # Calculate the weight
+    weight = 1 - node_rank/(last_rank+1)
+    logger.debug(
+        f'computing WAM of node {node.id} rank {node_rank} weight {weight}')
+    return weight
+
+
+def get_network_pdr(network,
+                    reliability_norm_offset: int = 0):
+    # Variable to keep track of the number of pdr samples
+    pdr_samples = {}
+    # We first loop through all sensor nodes
+    for node in network.nodes.values():
+        # Get all samples from the start of the network configuration
+        if node.id != 1 and node.id != 0:
+            # node.pdr_print()
+            pdr_samples.update(
+                {node: node.pdr_get_average()})
+
+    def pdr_samples_table(samples):
+        table = Table(title="PDR samples")
+        table.add_column("Sensor node", justify="center", style="magenta")
+        table.add_column("Avg. PDR",
+                         justify="center", style="green")
+        sum_pdr = 0
+        for key in samples:
+            pdr = samples.get(key)
+            table.add_row(key.sid, str(pdr))
+            sum_pdr += pdr
+        table.add_row("Average", str(sum_pdr/len(samples)))
+        return table
+
+    logger.debug(
+        f"PDR samples (SF: {network.tsch_slotframe_size})\n{common.log_table(pdr_samples_table(pdr_samples))}")
+    # We now need to compute the weighted arithmetic mean
+    pdr_wam, pdr_mean = pdr_weighted_arithmetic_mean(
+        network=network, pdr_samples=pdr_samples)
+    logger.debug(f'normalized pdr {pdr_wam}')
+    pdr_wam = pdr_wam - reliability_norm_offset
+    pdr_mean = pdr_mean - reliability_norm_offset
+    return pdr_wam, pdr_mean
+
+
+def pdr_weighted_arithmetic_mean(network, pdr_samples):
+    weights = []
+    all_pdr_samples = []
+    for key in pdr_samples:
+        node = key
+        pdr = pdr_samples.get(key)
+        all_pdr_samples.append(pdr)
+        logger.debug(f'Finding the WAM of {node.id} with delay {pdr}')
+        weight = pdr_compute_wam_weight(network=network, node=node)
+        weights.append(weight)
+    logger.debug(f'pdr all weights {weights}')
+    weights_np = np.array(weights)
+    sum_weights = weights_np.sum()
+    # logger.info(f'sum of weights {sum_weights}')
+    normalized_weights = weights_np/sum_weights
+    logger.debug(f'normalized weights {normalized_weights}')
+    all_pdr = np.array(all_pdr_samples)
+    all_pdr_transpose = np.transpose(all_pdr)
+    # logger.info(f'transpose all pdr {all_pdr_transpose}')
+    # WAM
+    wam = np.dot(normalized_weights, all_pdr_transpose)
+    # Overall network mean
+    normal_mean = all_pdr.sum()/len(all_pdr_samples)
+    logger.debug(f'pdr network WAM {wam} normal mean {normal_mean}')
+    return wam, normal_mean
+
+
+def pdr_compute_wam_weight(network, node):
+    # We assume that the wight depends on the rank of
+    # the node and the number of NBRs
+    # Let's first get the rank of the sensor node
+    node_rank = node.rank
+    # Get the value of the greatest rank of the network
+    last_rank = network.nodes_last_rank()
+    # Let's get the number of neighbors
+    num_nbr = node.neighbors_len()
+    # Get the total number of sensor nodes
+    N = network.nodes_size()
+    # Calculate the weight
+    weight = 0.9 * (node_rank/last_rank) + 0.1 * (num_nbr/N)
+    logger.debug(
+        f'computing pdr WAM of node {node.id} rank {node_rank} num nbr {num_nbr} N {N} weight {weight}')
+    return weight
