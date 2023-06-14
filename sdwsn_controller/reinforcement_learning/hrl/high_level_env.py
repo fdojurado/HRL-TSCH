@@ -341,7 +341,7 @@ class HighLevelEnv(gym.Env):
             num_links = random.randint(5, 7)
         else:
             # Randomly select the number of links to add
-            num_links = random.randint(1, 2)
+            num_links = 0
         self.controller.compute_tsch_schedule(
             self.paths, self.max_sf, num_links=num_links)
         # If we are running the environment in Cooja, we need to send the
