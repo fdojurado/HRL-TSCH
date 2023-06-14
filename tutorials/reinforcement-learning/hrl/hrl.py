@@ -170,20 +170,21 @@ def evaluation(env, model_path, controller):
     episodes = 10
     for i in range(episodes):
         # Pandas df to store results at each iteration
-        obs = env.reset()
+        obs, _ = env.reset()
         controller.network.tsch_print()
         # Link to add/remove
         link = env.link
         print(f'Link at reset: {link}')
         # print(f'Observation: {obs}')
-        controller.user_requirements = (1, 0, 0)
+        # controller.user_requirements = (1, 0, 0)
         done = False
         acc_reward = 0
         # Get last observations non normalized
         while (not done):
             action, _ = model.predict(obs, deterministic=True)
             print("Action:", action)
-            obs, reward, done, info = env.step(int(action))
+            obs, reward, done_action, truncated, info = env.step(int(action))
+            done = True if done_action or truncated else False
             print(f"obs: {obs}, reward: {reward} info: {info} done: {done}")
             controller.network.tsch_print()
             # Get last observations non normalized
