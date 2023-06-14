@@ -347,6 +347,9 @@ class HighLevelEnv(gym.Env):
         # If we are running the environment in Cooja, we need to send the
         # TSCH schedules
         if self.run_in_cooja:
+            # Send the entire routing table
+            self.controller.send_routes()
+            # Send the entire TSCH schedule
             self.controller.send_tsch_schedules()
             # Wait for the network to settle
             self.controller.wait()
