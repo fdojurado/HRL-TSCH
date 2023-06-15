@@ -121,19 +121,12 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         return info
 
     def __get_network_delay(self):
-        # Weights for importance of each delay contribution
-        weights = {
-            'generation_delay': 1,
-            'intermediate_delay': 1
-        }
         # Get the delay for each node
         delay = {}
         for node in self.__network.nodes.values():
-            # print(f"Calculating delay for node {node.id}")
             if node.id != 0 and node.id != 1:
+                # print(f"Calculating delay for node {node.id}")
                 # Calculate the weighted delay for each node
-                generation_delay = node.delay_probability_distribution(
-                    sf_size=self.__network.tsch_slotframe_size)
                 # print(f"Weighted delay for node {node.id}: {generation_delay}")
                 # We now calculate the delay in intermediate nodes to the sink
                 # We need to get the path from the node to the sink
@@ -142,9 +135,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                 intermediate_delay = self.__get_network_intermediate_delay(
                     node, sink)
                 # print("intermediate delay is ", intermediate_delay)
-                delay[node.id] = weights['generation_delay'] * \
-                    generation_delay + weights['intermediate_delay'] * \
-                    intermediate_delay
+                delay[node.id] = intermediate_delay
                 # print(f"Delay for node {node.id}: {delay[node.id]}")
         # Sum the delay
         delay_sum = sum(delay.values())
@@ -153,29 +144,32 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
 
     def __get_network_intermediate_delay(self, src: Node, dst: Node):
         # print(
-        #     f"Getting the longest intermediate delay path from {src.id} to {dst.id}")
-        # Lets get all possible longest paths from the source to the sink.
-        # From all starting Tx slots in the source node.
-        # Get the all Tx slots in the source node
-        src_schedule_tx = src.tsch_get_all_tx()
-        # Print all possible starting Tx slots
-        # print(f"All possible starting Tx slots: {src_schedule_tx}")
-        # For each starting Tx slot, get the longest path to the sink
-        intermediate_delays = {}
-        for tx_slot in src_schedule_tx:
-            # print(f"Starting Tx slot: {tx_slot.ts}")
-            # Calculate the longest path from the source to the sink
+        #     f"Getting the longest worst-case delay from {src.id} to {dst.id}")
+        worst_case_delays = {}
+        # For all time slots in the slotframe, get the longest path
+        # from the source to the sink
+        for ts in range(self.__network.tsch_slotframe_size):
+            # Get the number of timeslots from the current timeslot to the
+            # end of the scheduled transmission
+            # print(f"Current timeslot: {ts}")
+            # Get the number of timeslots from the current timeslot to the
+            # end of the scheduled transmission
+            num_slots, slot = src.tsch_timeslots_to_next_transmission(
+                current_ts=ts,
+                sf_size=self.__network.tsch_slotframe_size)
+            # print(f"Number of slots: {num_slots}, slot: {slot}")
             delay_path = self.__network.tsch_delay_path(
-                src=src, dst=dst, root_ts=tx_slot.ts)
+                src=src, dst=dst, root_ts=slot)
             # print(f"Delay path: {delay_path}")
-            intermediate_delays[tx_slot.ts] = delay_path
-        # print(f"Intermediate delays: {intermediate_delays}")
-        return max(intermediate_delays.values())
+            worst_case_delays[ts] = num_slots + delay_path
+            # print(f"Worst case delay: {worst_case_delays[ts]}")
+        # print(f"Worst case delays: {worst_case_delays}")
+        return max(worst_case_delays.values())
 
     def __get_network_energy(self):
         # Weights for importance of each energy contribution
         weights = {
-            'rx_weight': 4,
+            'rx_weight': 1.8,
             'tx_weight': 1
         }
         # Get the energy for each node
@@ -209,7 +203,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                 # print(f"Tx slots: {tx_slots}")
                 # print(f"Slotframe size: {self.__network.tsch_slotframe_size}")
                 packet_loss[node.id] = 1 - \
-                    (tx_slots / self.__network.tsch_slotframe_size)
+                    (np.log(tx_slots) / self.__network.tsch_slotframe_size)
                 # print(f"Packet loss of node {node.id}: {packet_loss[node.id]}")
         # print(f"Total packet loss: {packet_loss}")
         # Sum the packet loss

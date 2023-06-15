@@ -220,6 +220,30 @@ class Node():
     def tsch_clear(self):
         self.tsch_schedules.clear()
 
+    # Get the number of timeslots and the timeslot from the current timeslot to
+    # the next scheduled transmission. Return both values in a tuple
+    def tsch_timeslots_to_next_transmission(self, current_ts: int,
+                                            sf_size: int) -> tuple[int, int]:
+        schedule = self.tsch_schedules.get_all_tx()
+        # Lets only get the timeslots
+        timeslots = []
+        for s in schedule:
+            timeslots.append(s.ts)
+        # print(f"Timeslots: {timeslots}")
+        if len(timeslots) == 0:
+            return 0
+        timeslots.sort()
+        min = 1000000
+        ts_min = 0
+        for ts in timeslots:
+            diff = ts - current_ts
+            if diff < 0:
+                diff += sf_size
+            if diff < min:
+                min = diff
+                ts_min = ts
+        return (min, ts_min)
+
     # Get the maximum number of timeslots between redundant transmissions
     # if exists, or the number of timeslots in the slotframe
     # if there are no redundant transmissions
