@@ -20,8 +20,6 @@ from datetime import datetime
 from sdwsn_controller.common import common
 from sdwsn_controller.reinforcement_learning.reward_processing import \
     RewardProcessing
-from sdwsn_controller.reinforcement_learning.reward_processing import \
-    get_network_power_consumption, get_network_delay, get_network_pdr
 from sdwsn_controller.node.node import Node
 from rich.table import Table
 import numpy as np
@@ -42,6 +40,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         self.__name = "Hierarchical RL Reward Processing"
         self.__network = kwargs.get("network")
         self.__run_in_cooja = config.reinforcement_learning.run_in_cooja
+        self.__slot_duration = config.tsch.slot_duration
 
         super().__init__()
 
@@ -57,20 +56,20 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         network_delay = self.__get_network_delay()
         # print(f"Network delay: {network_delay}")
         # Normalize the network delay
-        normalized_network_delay = network_delay / 200
+        normalized_network_delay = network_delay / 1000
         # print(f"Normalized network delay: {normalized_network_delay}")
         # Assert that the normalized network delay is between 0 and 1
         assert normalized_network_delay >= 0 and \
             normalized_network_delay <= 1
-        # Get the network energy
-        network_energy = self.__get_network_energy()
-        # print(f"Network energy: {network_energy}")
-        # Normalize the network energy
-        normalized_network_energy = network_energy / 100
-        # print(f"Normalized network energy: {normalized_network_energy}")
-        # Assert that the normalized network energy is between 0 and 1
-        assert normalized_network_energy >= 0 and \
-            normalized_network_energy <= 1
+        # Get the network power
+        network_power = self.__get_network_power()
+        # print(f"Network power: {network_power}")
+        # Normalize the network power
+        normalized_network_power = network_power / 2000
+        # print(f"Normalized network power: {normalized_network_power}")
+        # Assert that the normalized network power is between 0 and 1
+        assert normalized_network_power >= 0 and \
+            normalized_network_power <= 1
         # Get the packet loss
         packet_loss = self.__get_network_packet_loss()
         # Normalize the packet loss
@@ -81,21 +80,20 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         assert normalized_packet_loss >= 0 and \
             normalized_packet_loss <= 1
         # Calculate the reward
-        reward = 2-1 * (alpha * normalized_network_energy +
+        reward = 2-1 * (alpha * normalized_network_power +
                         beta * normalized_network_delay +
                         delta * normalized_packet_loss)
         # Lets attach the real network performance metrics
         # when the network runs in Cooja
         if self.__run_in_cooja:
-            _, cooja_network_energy, _ = \
-                get_network_power_consumption(network=self.__network)
-            _, cooja_network_delay, _ = get_network_delay(
+            cooja_network_power = \
+                cooja_get_network_power(network=self.__network)
+            cooja_network_delay = cooja_get_network_delay(
                 network=self.__network)
-            _, cooja_network_packet_loss = get_network_pdr(
+            cooja_network_packet_loss = cooja_get_network_packet_loss(
                 network=self.__network)
-            cooja_network_packet_loss = 1 - cooja_network_packet_loss
         else:
-            cooja_network_energy = 0
+            cooja_network_power = 0
             cooja_network_delay = 0
             cooja_network_packet_loss = 0
 
@@ -105,17 +103,19 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
             "alpha": alpha,
             "beta": beta,
             "gamma": delta,
-            'power': network_energy,
-            'power_normalized': normalized_network_energy,
+            'power': network_power,
+            'power_normalized': normalized_network_power,
             'delay': network_delay,
             'delay_normalized': normalized_network_delay,
             'packet_loss': packet_loss,
             'packet_loss_normalized': normalized_packet_loss,
             'current_sf_len': self.__network.tsch_slotframe_size,
             'last_ts_in_schedule': self.__network.tsch_last_ts(),
-            'cooja_power': cooja_network_energy,
+            'cooja_power': cooja_network_power,
             'cooja_delay': cooja_network_delay,
             'cooja_packet_loss': cooja_network_packet_loss,
+            'rx': self.__network.tsch_num_rx_slots(),
+            'tx': self.__network.tsch_num_tx_slots(),
             'reward': reward
         }
         return info
@@ -124,7 +124,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         # Get the delay for each node
         delay = {}
         for node in self.__network.nodes.values():
-            if node.id != 0 and node.id != 1:
+            if node.id > 1:
                 # print(f"Calculating delay for node {node.id}")
                 # Calculate the weighted delay for each node
                 # print(f"Weighted delay for node {node.id}: {generation_delay}")
@@ -137,10 +137,10 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                 # print("intermediate delay is ", intermediate_delay)
                 delay[node.id] = intermediate_delay
                 # print(f"Delay for node {node.id}: {delay[node.id]}")
-        # Sum the delay
-        delay_sum = sum(delay.values())
+        # Average the delay
+        delay_avg = sum(delay.values()) / len(delay)
         # print(f"Total delay: {delay_sum}")
-        return delay_sum
+        return delay_avg
 
     def __get_network_intermediate_delay(self, src: Node, dst: Node):
         # print(
@@ -161,42 +161,39 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
             delay_path = self.__network.tsch_delay_path(
                 src=src, dst=dst, root_ts=slot)
             # print(f"Delay path: {delay_path}")
-            worst_case_delays[ts] = num_slots + delay_path
+            worst_case_delays[ts] = (num_slots + delay_path) * \
+                self.__slot_duration + 2*self.__slot_duration
             # print(f"Worst case delay: {worst_case_delays[ts]}")
         # print(f"Worst case delays: {worst_case_delays}")
         return max(worst_case_delays.values())
 
-    def __get_network_energy(self):
-        # Weights for importance of each energy contribution
+    def __get_network_power(self):
+        power_off = 540.5
+        # Weights for importance of each power contribution
         weights = {
-            'rx_weight': 1.8,
-            'tx_weight': 1
+            'rx_weight': 289.5,
+            'tx_weight': 3.5
         }
-        # Get the energy for each node
-        energy = {}
+        # Get the power for each node
+        power = {}
         for node in self.__network.nodes.values():
-            # print(f"Calculating energy for node {node.id}")
-            if node.id != 0 and node.id != 1:
-                # print(f"Calculating energy for node {node.id}")
-                # Get the number of Tx and RX slots
-                tx_slots = node.tsch_get_num_tx()
-                rx_slots = node.tsch_get_num_rx()
-                # print(f"Tx slots: {tx_slots}")
-                # print(f"Rx slots: {rx_slots}")
-                energy[node.id] = weights['rx_weight'] * \
-                    rx_slots + weights['tx_weight'] * tx_slots
-                # print(f"Energy for node {node.id}: {energy[node.id]}")
-        # print(f"Total energy: {energy}")
-        # Sum the energy
-        energy_sum = sum(energy.values())
-        return energy_sum
+            if node.id > 1:
+                num_rx_slots = node.tsch_get_num_rx()
+                power_val = power_off + weights['rx_weight'] * num_rx_slots + \
+                    weights['tx_weight'] * node.tsch_get_num_tx()
+                power[node.id] = power_val
+                # print(f"Power for node {node.id}: {power[node.id]}")
+        # print(f"Total power: {power}")
+        # Calculate the average power
+        power_avg = sum(power.values()) / len(power)
+        return power_avg
 
     def __get_network_packet_loss(self):
         # Get the packet loss for each node
         packet_loss = {}
         for node in self.__network.nodes.values():
             # print(f"Calculating packet loss for node {node.id}")
-            if node.id != 0 and node.id != 1:
+            if node.id > 1:
                 # Packet loss is simply calculated as the ratio of
                 # the number of Tx slots to slotframe size
                 tx_slots = node.tsch_get_num_tx()
@@ -206,6 +203,49 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                     (np.log(tx_slots) / self.__network.tsch_slotframe_size)
                 # print(f"Packet loss of node {node.id}: {packet_loss[node.id]}")
         # print(f"Total packet loss: {packet_loss}")
-        # Sum the packet loss
-        packet_loss_sum = sum(packet_loss.values())
-        return packet_loss_sum
+        # Calculate the average packet loss
+        packet_loss_avg = sum(packet_loss.values()) / len(packet_loss)
+        return packet_loss_avg
+
+# All methods related to cooja performance metrics
+
+
+def cooja_get_network_delay(network):
+    # Get the delay for each node
+    delay = {}
+    for node in network.nodes.values():
+        if node.id > 1:
+            # node.delay_print()
+            delay[node.id] = node.delay_get_average_worst_case()
+    # Print average delay
+    # print(f"Cooja delay samples: {delay}")
+    # Calculate the average delay
+    delay_avg = sum(delay.values()) / len(delay)
+    # print(f"Total delay: {delay_sum}")
+    return delay_avg
+
+
+def cooja_get_network_power(network):
+    # Get the power for each node
+    power = {}
+    for node in network.nodes.values():
+        if node.id > 1:
+            power[node.id] = node.energy_get_last()
+    # Print the power
+    # print(f"Cooja power samples: {power}")
+    # Calculate the average power
+    power_avg = sum(power.values()) / len(power)
+    return power_avg
+
+
+def cooja_get_network_packet_loss(network):
+    # Get the packet loss for each node
+    packet_loss = {}
+    for node in network.nodes.values():
+        if node.id > 1:
+            packet_loss[node.id] = 1-node.pdr_get_average()
+    # Print the packet loss
+    # print(f"Cooja packet loss samples: {packet_loss}")
+    # Calculate the average packet loss
+    packet_loss_avg = sum(packet_loss.values()) / len(packet_loss)
+    return packet_loss_avg

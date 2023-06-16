@@ -79,6 +79,10 @@ class Network:
     def nodes_get(self, id: int) -> Optional[Node]:
         return self.nodes.get(id)
 
+    # Get the number of nodes excluding node id 0
+    def nodes_count(self) -> int:
+        return len(self.nodes) - 1
+
     def nodes_add(
         self,
         id: int,
@@ -271,6 +275,24 @@ class Network:
         for node in self.nodes.values():
             last_ch = max(last_ch, node.tsch_last_ch())
         return last_ch
+
+    # Get the number of Tx slots in the network
+    def tsch_num_tx_slots(self) -> int:
+        num_tx_slots = 0
+        for node in self.nodes.values():
+            # Exclude node ids 0 and 1
+            if node.id > 1:
+                num_tx_slots += node.tsch_get_num_tx()
+        return num_tx_slots
+
+    # Get the number of Rx slots in the network
+    def tsch_num_rx_slots(self) -> int:
+        num_rx_slots = 0
+        for node in self.nodes.values():
+            # Exclude node ids 0 and 1
+            if node.id > 1:
+                num_rx_slots += node.tsch_get_num_rx()
+        return num_rx_slots
 
     def tsch_print(self):
         # Get the last active timeslot and channel

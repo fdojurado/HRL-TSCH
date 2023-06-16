@@ -102,6 +102,12 @@ class Node():
     def delay_get_average(self):
         return self.delay.get_average()
 
+    def delay_get_worst_case(self) -> int:
+        return self.delay.get_worst_case()
+
+    def delay_get_average_worst_case(self) -> int:
+        return self.delay.get_average_worst_case()
+
     def delay_register_callback(self, callback):
         self.delay.register_callback(callback=callback)
 

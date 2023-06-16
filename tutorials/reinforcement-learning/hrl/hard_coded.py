@@ -62,14 +62,96 @@ PRE_TRAINED_PATH = os.path.normpath(os.path.join(
 #     PRE_TRAINED_PATH, "sf_17", "high_level", "model.zip"))
 
 
+def get_metrics_df(metrics, column_names):
+    df = pd.DataFrame(
+        [[metrics["rx"], metrics["tx"], metrics["power"], metrics["cooja_power"],
+            metrics["delay"], metrics["cooja_delay"], metrics["packet_loss"], metrics["cooja_packet_loss"]]],
+        columns=column_names)
+    return df
+
+
 def add_link(src, dst, ch, ts, controller):
     src = controller.network.nodes_get(src)
     src.tsch_add_link(
         cell_type.UC_TX, ch=ch, ts=ts, dst=dst)
     dst = controller.network.nodes_get(dst)
     dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
+
+
+def step(controller, df, column_names):
+    controller.network.tsch_print()
     controller.send_tsch_schedules()
     controller.wait()
+    metrics = common.get_reward(controller=controller)
+    metrics_df = get_metrics_df(metrics, column_names)
+    df = pd.concat([df, metrics_df], ignore_index=True)
+    print(df.to_string())
+    return df
+
+
+def average_metrics(df, column_names):
+    # Get the last No. Rx
+    no_rx = df["No. Rx"].iloc[-1]
+    # Get the last No. Tx
+    no_tx = df["No. Tx"].iloc[-1]
+    # Average the power which is the mean
+    power = df["cooja_power"].mean()
+    # Create a new dataframe with the average
+    avg_df = pd.DataFrame(
+        [[no_rx, no_tx, power]],
+        columns=column_names)
+    return avg_df
+
+
+def approximation(controller, column_names, column_names_cooja, df, df_cooja):
+    print("-------------------Metrics 1 ----------------")
+    add_link(src=4, dst=3, ch=0, ts=12, controller=controller)
+    df = step(controller=controller, df=df, column_names=column_names)
+    print("-------------------Metrics 1.2 ----------------")
+    df = step(controller=controller, df=df, column_names=column_names)
+    # Average the metrics
+    print("-------------------Metrics 1.3 ----------------")
+    df = step(controller=controller, df=df, column_names=column_names)
+    # Average the metrics
+    print("-------------------Metrics 1.4 ----------------")
+    df = step(controller=controller, df=df, column_names=column_names)
+    # Average the metrics
+    print("-------------------Average ----------------")
+    df_avg = average_metrics(df=df, column_names=column_names_cooja)
+    df_cooja = pd.concat([df_cooja, df_avg], ignore_index=True)
+    print(df_cooja.to_string())
+    # Lets add the second link, lets first drop df
+    df = df.drop(df.index)
+    print("-------------------Metrics 2 ----------------")
+    add_link(src=4, dst=3, ch=0, ts=7, controller=controller)
+    df = step(controller=controller, df=df, column_names=column_names)
+    print("-------------------Metrics 2.2 ----------------")
+    df = step(controller=controller, df=df, column_names=column_names)
+    print("-------------------Metrics 2.3 ----------------")
+    df = step(controller=controller, df=df, column_names=column_names)
+    print("-------------------Metrics 2.4 ----------------")
+    df = step(controller=controller, df=df, column_names=column_names)
+    # Average the metrics
+    print("-------------------Average ----------------")
+    df_avg = average_metrics(df=df, column_names=column_names_cooja)
+    df_cooja = pd.concat([df_cooja, df_avg], ignore_index=True)
+    print(df_cooja.to_string())
+    # Lets add the third link, lets first drop df
+    df = df.drop(df.index)
+    print("-------------------Metrics 3 ----------------")
+    add_link(src=4, dst=3, ch=0, ts=5, controller=controller)
+    df = step(controller=controller, df=df, column_names=column_names)
+    print("-------------------Metrics 3.2 ----------------")
+    df = step(controller=controller, df=df, column_names=column_names)
+    print("-------------------Metrics 3.3 ----------------")
+    df = step(controller=controller, df=df, column_names=column_names)
+    print("-------------------Metrics 3.4 ----------------")
+    df = step(controller=controller, df=df, column_names=column_names)
+    # Average the metrics
+    print("-------------------Average ----------------")
+    df_avg = average_metrics(df=df, column_names=column_names_cooja)
+    df_cooja = pd.concat([df_cooja, df_avg], ignore_index=True)
+    print(df_cooja.to_string())
 
 
 def evaluation(env, model_path, controller):
@@ -86,106 +168,91 @@ def evaluation(env, model_path, controller):
     controller.compute_tsch_schedule(
         paths, 17)
     controller.user_requirements = (0, 1, 0)
+    # Create dataframe to log the metrics
+    column_names = ["No. Rx", "No. Tx", "power", "cooja_power",
+                    "delay", "cooja_delay", "packet_loss", "cooja_packet_loss"]
+    df = pd.DataFrame(columns=column_names)
+    # Create dataframe to log No. Rx cooja_power
+    column_names_cooja = ["No. Rx", "No. Tx", "cooja_power"]
+    df_cooja = pd.DataFrame(columns=column_names_cooja)
+    print("----------------Initial network--------------------")
+    controller.network.tsch_print()
     # Send the entire routes
     controller.send_routes()
     controller.send_tsch_schedules()
     controller.wait()
-    # We now save the observations with reward None
+    # # We now save the observations with reward None
     metrics = common.get_reward(controller=controller)
-    print(f"Metrics: {metrics}")
-
+    # Log the metrics using concat
+    metrics_df = get_metrics_df(metrics, column_names)
+    df = pd.concat([df, metrics_df], ignore_index=True)
+    print(df.to_string())
+    print("-------------------Metrics 0.1 ----------------")
+    controller.network.tsch_print()
     controller.send_tsch_schedules()
     controller.wait()
     metrics = common.get_reward(controller=controller)
+    metrics_df = get_metrics_df(metrics, column_names)
+    df = pd.concat([df, metrics_df], ignore_index=True)
+    print(df.to_string())
+    print("-------------------Metrics 0.2 ----------------")
     controller.network.tsch_print()
-    print(f"Metrics 0.1: {metrics}")
-    # Reduced delay schedule
-    acc_reward = 0
-    acc_delay_mean = 0
-    acc_delay_wam = 0
-    # for i in range(7):
-    add_link(2, 1, 0, 8, controller)
-    metrics = common.get_reward(controller=controller)
-    controller.network.tsch_print()
-    print(f"Metrics 1: {metrics}")
-    acc_reward += metrics["reward"]
-    acc_delay_mean += metrics["delay_mean"]
-    acc_delay_wam += metrics["delay_wam"]
-
     controller.send_tsch_schedules()
     controller.wait()
     metrics = common.get_reward(controller=controller)
+    metrics_df = get_metrics_df(metrics, column_names)
+    df = pd.concat([df, metrics_df], ignore_index=True)
+    print(df.to_string())
+    print("-------------------Metrics 1 ----------------")
+    add_link(src=4, dst=3, ch=0, ts=8, controller=controller)
     controller.network.tsch_print()
-    print(f"Metrics 1.1: {metrics}")
-
-    add_link(3, 1, 0, 0, controller)
-    metrics = common.get_reward(controller=controller)
-    controller.network.tsch_print()
-    print(f"Metrics 2: {metrics}")
-    acc_reward += metrics["reward"]
-    acc_delay_mean += metrics["delay_mean"]
-    acc_delay_wam += metrics["delay_wam"]
-
     controller.send_tsch_schedules()
     controller.wait()
     metrics = common.get_reward(controller=controller)
+    metrics_df = get_metrics_df(metrics, column_names)
+    df = pd.concat([df, metrics_df], ignore_index=True)
+    print(df.to_string())
+    print("-------------------Metrics 1.1 ----------------")
     controller.network.tsch_print()
-    print(f"Metrics 2.1: {metrics}")
-
-    add_link(4, 3, 0, 7, controller)
-    metrics = common.get_reward(controller=controller)
-    controller.network.tsch_print()
-    print(f"Metrics 3: {metrics}")
-    acc_reward += metrics["reward"]
-    acc_delay_mean += metrics["delay_mean"]
-    acc_delay_wam += metrics["delay_wam"]
-
     controller.send_tsch_schedules()
     controller.wait()
     metrics = common.get_reward(controller=controller)
+    metrics_df = get_metrics_df(metrics, column_names)
+    df = pd.concat([df, metrics_df], ignore_index=True)
+    print(df.to_string())
+    print("-------------------Metrics 1.2 ----------------")
     controller.network.tsch_print()
-    print(f"Metrics 3.1: {metrics}")
-
-    print(f"Acc reward: {acc_reward}")
-    print(f"Acc delay mean: {acc_delay_mean}")
-    print(f"Acc delay wam: {acc_delay_wam}")
-
-    acc_reward = 0
-    acc_delay_mean = 0
-    acc_delay_wam = 0
-    print("------------------")
-    # We get the network links, useful when calculating the routing
-    G = controller.get_network_links()
-    paths = controller.compute_routes(G)
-    controller.compute_tsch_schedule(
-        paths, 17)
-    add_link(2, 1, 1, 13, controller)
+    controller.send_tsch_schedules()
+    controller.wait()
     metrics = common.get_reward(controller=controller)
+    metrics_df = get_metrics_df(metrics, column_names)
+    df = pd.concat([df, metrics_df], ignore_index=True)
+    print(df.to_string())
+    print("-------------------Metrics 2 ----------------")
+    add_link(src=4, dst=3, ch=0, ts=0, controller=controller)
     controller.network.tsch_print()
-    print(f"Metrics 1: {metrics}")
-    acc_reward += metrics["reward"]
-    acc_delay_mean += metrics["delay_mean"]
-    acc_delay_wam += metrics["delay_wam"]
-
-    add_link(2, 1, 0, 4, controller)
+    controller.send_tsch_schedules()
+    controller.wait()
     metrics = common.get_reward(controller=controller)
+    metrics_df = get_metrics_df(metrics, column_names)
+    df = pd.concat([df, metrics_df], ignore_index=True)
+    print(df.to_string())
+    print("-------------------Metrics 2.1 ----------------")
     controller.network.tsch_print()
-    print(f"Metrics 2: {metrics}")
-    acc_reward += metrics["reward"]
-    acc_delay_mean += metrics["delay_mean"]
-    acc_delay_wam += metrics["delay_wam"]
-
-    add_link(2, 1, 0, 12, controller)
+    controller.send_tsch_schedules()
+    controller.wait()
     metrics = common.get_reward(controller=controller)
+    metrics_df = get_metrics_df(metrics, column_names)
+    df = pd.concat([df, metrics_df], ignore_index=True)
+    print(df.to_string())
+    print("-------------------Metrics 2.2 ----------------")
     controller.network.tsch_print()
-    print(f"Metrics 3: {metrics}")
-    acc_reward += metrics["reward"]
-    acc_delay_mean += metrics["delay_mean"]
-    acc_delay_wam += metrics["delay_wam"]
-
-    print(f"Acc reward: {acc_reward}")
-    print(f"Acc delay mean: {acc_delay_mean}")
-    print(f"Acc delay wam: {acc_delay_wam}")
+    controller.send_tsch_schedules()
+    controller.wait()
+    metrics = common.get_reward(controller=controller)
+    metrics_df = get_metrics_df(metrics, column_names)
+    df = pd.concat([df, metrics_df], ignore_index=True)
+    print(df.to_string())
 
 
 def main():
