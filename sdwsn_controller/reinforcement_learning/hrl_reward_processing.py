@@ -65,7 +65,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         network_power = self.__get_network_power()
         # print(f"Network power: {network_power}")
         # Normalize the network power
-        normalized_network_power = network_power / 2000
+        normalized_network_power = network_power / 4000
         # print(f"Normalized network power: {normalized_network_power}")
         # Assert that the normalized network power is between 0 and 1
         assert normalized_network_power >= 0 and \
