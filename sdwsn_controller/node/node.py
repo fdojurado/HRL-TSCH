@@ -220,11 +220,20 @@ class Node():
     def tsch_timeslot_free(self, ts) -> bool:
         return self.tsch_schedules.timeslot_free(ts)
 
-    def tsch_timeslots_available(self, sf: int) -> np:
+    def tsch_timeslots_available(self, sf: int) -> np.ndarray:
         return self.tsch_schedules.timeslots_available(sf_size=sf)
 
     def tsch_clear(self):
         self.tsch_schedules.clear()
+
+    # Calculate the capacity of the node
+    def tsch_capacity(self, sf_size: int) -> float:
+        # The capacity of a node is the number of timeslots available
+        # divided by the number of timeslots in the slotframe
+        timeslots_available_list = self.tsch_timeslots_available(sf=sf_size)
+        print(f"Timeslots available: {timeslots_available_list}")
+        timeslots_available = np.count_nonzero(timeslots_available_list)
+        return timeslots_available / sf_size
 
     # Get the number of timeslots and the timeslot from the current timeslot to
     # the next scheduled transmission. Return both values in a tuple

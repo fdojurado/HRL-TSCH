@@ -30,6 +30,7 @@ from sdwsn_controller.node.node import Node
 from sdwsn_controller.packet.packet import Cell_Packet_Payload, RA_Packet_Payload
 from sdwsn_controller.packet.packet_dissector import PacketDissector
 from sdwsn_controller.tsch.schedule import TSCHSchedule
+from sdwsn_controller.tsch.schedule import cell_type
 
 
 logger = logging.getLogger(f'main.{__name__}')
@@ -57,6 +58,7 @@ class Network:
         self.tsch_slotframe_size: int = 0
         self.tsch_max_ch: int = tsch_max_ch
         self.tsch_max_sf: int = tsch_max_sf
+        self.routing_graph: Optional[nx.DiGraph] = None
         self.name: str = "Cooja network"
         self.__timeout: float = 1.2
         self.energy_callback: Optional[Callable] = None
@@ -130,6 +132,58 @@ class Network:
         for node in self.nodes.values():
             node.performance_metrics_clear()
 
+    # ---------------------------------------------------------------------------
+    # Based on the routing DiGraph, we calculate the number of children
+    # of each node
+    def nodes_children(self) -> Dict[int, int]:
+        # print('Calculating children')
+        children = {}
+        # Lets create a new graph from the edges of the routing graph
+        # and the nodes of the routing graph
+        G = nx.DiGraph()
+        for edge in self.routing_graph.edges:
+            G.add_edge(edge[0], edge[1])
+        # print(f'G2 edges: {G.edges} nodes: {G.nodes}')
+        for node in G.nodes:
+            children[node] = list(nx.dfs_preorder_nodes(G, node))[1:]
+            # print(f'Node {node} has {children[node]} children')
+        return children
+
+    def nodes_congestion_probability(self) -> Dict[int, float]:
+        list_flows = self.nodes_children()
+        print(f'List flows: {list_flows}')
+        congestion_probability = {}
+        for node in self.nodes.values():
+            if node.id > 1:
+                flow = len(list_flows[node.id])
+                prob_flow = flow / self.nodes_count()
+                # Nodes Tx slots
+                tx_slots = node.tsch_get_num_tx()
+                prob_congestion = prob_flow / tx_slots
+                # print(
+                #     f'Node {node.id} has {flow} flows and {tx_slots} Tx slots')
+                congestion_probability[node.id] = prob_congestion
+                # print(
+                #     f'Node {node.id} has congestion probability {prob_congestion}')
+        return congestion_probability
+
+    def nodes_congestion_sink(self, node: Node) -> float:
+        list_flows = self.nodes_children()
+        sink = self.nodes_get(1)
+        flow = len(list_flows[sink.id])
+        prob_flow = flow / self.nodes_count()
+        rx_slots = sink.tsch_get_all_rx()
+        for slot in rx_slots:
+            print(
+                f'Schedule type: {slot.schedule_type}, dst_id: {slot.dst_id}, ch: {slot.ch}, ts: {slot.ts}')
+        count = 0
+        for slot in rx_slots:
+            if slot.dst_id == node.id:
+                count += 1
+        print(f'Sink has {count} Rx slots to {node.id}')
+        prob_congestion = prob_flow / count
+        print(f'Sink has congestion probability {prob_congestion}')
+        return prob_congestion
     # ---------------------------------------------------------------------------
 
     def routes_clear(self) -> None:

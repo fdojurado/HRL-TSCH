@@ -41,8 +41,9 @@ class MinimumSpanningTree(Router):
         # We want to compute the SP from all nodes to the controller
         path = {}
         T = nx.minimum_spanning_tree(G)
+        self.network.routing_graph = T
         for node in list(T.nodes):
-            if node != 1 and node != 0:
+            if node > 1:
                 node = self.network.nodes_get(node)
                 logger.debug("sp from node "+str(node.id))
                 try:
@@ -53,7 +54,7 @@ class MinimumSpanningTree(Router):
                     path[node.id] = node_path
                     # TODO: find a way to avoid forcing the last addr of
                     # sensor nodes to 0.
-                    node.route_add(0, node_path[1])
+                    node.route_add(dst_id=0, nexthop_id=node_path[1])
                 except nx.NetworkXNoPath:
                     logger.exception("path not found")
 

@@ -120,7 +120,8 @@ class AddLinkEnv(gym.Env):
                 raise Exception("Tx slot cannot be added")
             reward += 1
             # Add Rx slot
-            add_rx = dst.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
+            add_rx = dst.tsch_add_link(
+                cell_type.UC_RX, ch=ch, ts=ts, dst=src.id)
             # We penalize the action if the Rx slot cannot be added
             if add_rx is None:
                 reward -= 1

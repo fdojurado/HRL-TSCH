@@ -71,6 +71,6 @@ class ContentionFreeScheduler(TSCHScheduler):
                         tx_node.tsch_add_link(
                             cell_type.UC_TX, ch, ts, rx_node.id)
                         # Schedule Rx
-                        rx_node.tsch_add_link(cell_type.UC_RX, ch, ts)
+                        rx_node.tsch_add_link(cell_type.UC_RX, ch, ts, tx_node.id)
         # Print the schedule
         self.network.tsch_print()

@@ -40,8 +40,19 @@ class ShortestPath(Router):
         self.network.routes_clear()
         # We want to compute the SP from all nodes to the controller
         path = {}
+        sp_dict = nx.single_source_dijkstra_path(G, 1, weight='weight')
+        # Create a new graph with the shortest paths
+        G_sp = nx.Graph()
+        for source, path_g_sp in sp_dict.items():
+            # Add nodes from the path
+            G_sp.add_nodes_from(path_g_sp)
+
+            # Add edges between consecutive nodes in the path
+            G_sp.add_edges_from(zip(path_g_sp[:-1], path_g_sp[1:]))
+        print(f"ShortestPath graph: {G_sp.edges}")
+        self.network.routing_graph = G_sp
         for node in list(G.nodes):
-            if node != 1 and node != 0:
+            if node > 1:
                 node = self.network.nodes_get(node)
                 logger.debug("sp from node "+str(node.id))
                 try:
@@ -52,7 +63,7 @@ class ShortestPath(Router):
                     path[node.id] = node_path
                     # TODO: find a way to avoid forcing the last addr of
                     # sensor nodes to 0.
-                    node.route_add(0, node_path[1])
+                    node.route_add(dst_id=0, nexthop_id=node_path[1])
                 except nx.NetworkXNoPath:
                     logger.exception("path not found")
 

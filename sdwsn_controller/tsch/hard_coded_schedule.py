@@ -39,7 +39,7 @@ class HardCodedScheduler(TSCHScheduler):
         tx_node = self.network.nodes_add(tx_id)
         rx_node = self.network.nodes_add(rx_id)
         tx_node.tsch_add_link(cell_type.UC_TX, ch, ts, rx_node.id)
-        rx_node.tsch_add_link(cell_type.UC_RX, ch, ts)
+        rx_node.tsch_add_link(cell_type.UC_RX, ch, ts, tx_node.id)
 
     def run(self, path, current_sf_size):
         logger.debug(

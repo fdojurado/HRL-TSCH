@@ -59,7 +59,7 @@ class RandomScheduler(TSCHScheduler):
         tx_node.tsch_add_link(
             cell_type.UC_TX, ch=ch, ts=ts, dst=rx_node.id)
         # Schedule Rx
-        rx_node.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts)
+        rx_node.tsch_add_link(cell_type.UC_RX, ch=ch, ts=ts, dst=tx_node.id)
 
     def run(self, path, current_sf_size, **kwargs):
         # logger.info(f'running random scheduler for path {path} and \
