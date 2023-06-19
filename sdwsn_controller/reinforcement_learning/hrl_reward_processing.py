@@ -125,7 +125,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         delay = {}
         for node in self.__network.nodes.values():
             if node.id > 1:
-                print(f"Calculating delay for node {node.id}")
+                # print(f"Calculating delay for node {node.id}")
                 # Calculate the weighted delay for each node
                 # print(f"Weighted delay for node {node.id}: {generation_delay}")
                 # We now calculate the delay in intermediate nodes to the sink
@@ -137,7 +137,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                 # print("intermediate delay is ", intermediate_delay)
                 delay[node.id] = intermediate_delay
                 # print(f"Delay for node {node.id}: {delay[node.id]}")
-        print(f"Total delay: {delay}")
+        # print(f"Total delay: {delay}")
         # Average the delay
         delay_avg = sum(delay.values()) / len(delay)
         # print(f"Total delay: {delay_sum}")
@@ -146,12 +146,18 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
     def __get_network_intermediate_delay(self, src: Node, dst: Node):
         # print(
         #     f"Getting the longest worst-case delay from {src.id} to {dst.id}")
+        # Noise standard deviation
+        noise_std = 2
         worst_case_delays = {}
         # Calculate the probability of congestion for each node in the path
         # Routing paths
         paths = self.__network.routes_get_path(src, dst)
         routing_tuples = [(paths[i], paths[i+1])
                           for i in range(len(paths) - 1)]
+        # Noise scale factor
+        noise_scale_factor = noise_std * len(routing_tuples)
+        # print(f"Noise scale factor: {noise_scale_factor}")
+        # Confestion probabilities
         congestion_probabilities = \
             self.__network.nodes_congestion_probability()
         # Add the congestion probability of the sink
@@ -159,7 +165,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         congestion_probabilities[sink.id] = \
             self.__network.nodes_congestion_sink(
             node=routing_tuples[-1][0])
-        print(f"Congestion probabilities: {congestion_probabilities}")
+        # print(f"Congestion probabilities: {congestion_probabilities}")
         path_congestion_probabilities = {}
         for link in routing_tuples:
             destination = link[1]
@@ -169,18 +175,18 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                     continue
                 path_congestion_probabilities[destination.id] = \
                     congestion_probabilities[destination.id]
-        print(
-            f"Path congestion probabilities: {path_congestion_probabilities}")
-        max_congestion_probability = max(
+        # print(
+        #     f"Path congestion probabilities: {path_congestion_probabilities}")
+        max_congestion_probability = sum(
             path_congestion_probabilities.values())
-        print(
-            f"Max congestion probability: {max_congestion_probability}")
+        # print(
+        #     f"Sum congestion probability: {max_congestion_probability}")
         # For all time slots in the slotframe, get the longest path
         # from the source to the sink
         for ts in range(self.__network.tsch_slotframe_size):
             # Get the number of timeslots from the current timeslot to the
             # end of the scheduled transmission
-            print(f"Current timeslot: {ts}")
+            # print(f"Current timeslot: {ts}")
             # Get the number of timeslots from the current timeslot to the
             # end of the scheduled transmission
             num_slots, slot = src.tsch_timeslots_to_next_transmission(
@@ -189,16 +195,17 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
             # print(f"Number of slots: {num_slots}, slot: {slot}")
             delay_path = self.__network.tsch_delay_path(
                 src=src, dst=dst, root_ts=slot)
-            print(f"Delay path: {delay_path}")
+            # print(f"Delay path: {delay_path}")
             worst_case_delays[ts] = (num_slots + delay_path) * \
                 self.__slot_duration + 2*self.__slot_duration
-            print(f"Worst case delay: {worst_case_delays[ts]}")
-        print(f"Worst case delays: {worst_case_delays}")
+            # print(f"Worst case delay: {worst_case_delays[ts]}")
+        # print(f"Worst case delays: {worst_case_delays}")
         max_worst_case_delay = max(worst_case_delays.values())
-        print(f"Max worst case delay: {max_worst_case_delay}")
+        # print(f"Max worst case delay: {max_worst_case_delay}")
         delay = max_worst_case_delay + \
-            max_congestion_probability * max_worst_case_delay
-        print(f"Delay: {delay}")
+            max_congestion_probability * self.__network.tsch_slotframe_size * \
+            self.__slot_duration + np.random.normal(0, noise_scale_factor)
+        # print(f"Delay: {delay}")
         return delay
 
     def __get_network_power(self):
@@ -250,12 +257,12 @@ def cooja_get_network_delay(network):
     for node in network.nodes.values():
         if node.id > 1:
             # node.delay_print()
-            delay[node.id] = node.delay_get_average_worst_case()
+            delay[node.id] = node.delay_get_worst_case()
     # Print average delay
     # print(f"Cooja delay samples: {delay}")
     # Calculate the average delay
     delay_avg = sum(delay.values()) / len(delay)
-    # print(f"Total delay: {delay_sum}")
+    # print(f"Total delay avg: {delay_avg}")
     return delay_avg
 
 

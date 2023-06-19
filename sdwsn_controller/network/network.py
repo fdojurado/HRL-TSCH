@@ -151,7 +151,7 @@ class Network:
 
     def nodes_congestion_probability(self) -> Dict[int, float]:
         list_flows = self.nodes_children()
-        print(f'List flows: {list_flows}')
+        # print(f'List flows: {list_flows}')
         congestion_probability = {}
         for node in self.nodes.values():
             if node.id > 1:
@@ -173,16 +173,16 @@ class Network:
         flow = len(list_flows[sink.id])
         prob_flow = flow / self.nodes_count()
         rx_slots = sink.tsch_get_all_rx()
-        for slot in rx_slots:
-            print(
-                f'Schedule type: {slot.schedule_type}, dst_id: {slot.dst_id}, ch: {slot.ch}, ts: {slot.ts}')
+        # for slot in rx_slots:
+        #     print(
+        #         f'Schedule type: {slot.schedule_type}, dst_id: {slot.dst_id}, ch: {slot.ch}, ts: {slot.ts}')
         count = 0
         for slot in rx_slots:
             if slot.dst_id == node.id:
                 count += 1
-        print(f'Sink has {count} Rx slots to {node.id}')
+        # print(f'Sink has {count} Rx slots to {node.id}')
         prob_congestion = prob_flow / count
-        print(f'Sink has congestion probability {prob_congestion}')
+        # print(f'Sink has congestion probability {prob_congestion}')
         return prob_congestion
     # ---------------------------------------------------------------------------
 
