@@ -57,7 +57,7 @@ class ShortestPath(Router):
                 logger.debug("sp from node "+str(node.id))
                 try:
                     node_path = nx.dijkstra_path(
-                        G, node.id, 1, weight='weight')
+                        G_sp, node.id, 1, weight='weight')
                     logger.debug("ShortestPath path")
                     logger.debug(node_path)
                     path[node.id] = node_path

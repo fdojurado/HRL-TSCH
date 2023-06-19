@@ -3,7 +3,7 @@
     "controller_type": "native controller",
     "network": {
         "name": "Cooja",
-        "processing_window": 150
+        "processing_window": 600
     },
     "sink_comm": {
         "name": "socket",
@@ -11,7 +11,7 @@
         "port_baud": 60001
     },
     "tsch": {
-        "scheduler": "Hard Coded Scheduler",
+        "scheduler": "Contention Free Scheduler",
         "max_channel": 2,
         "max_slotframe": 17,
         "slot_duration": 10

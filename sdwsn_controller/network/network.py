@@ -492,6 +492,7 @@ class Network:
                 else:
                     payload = cell_packed
         # Send the remain payload if there is one
+        time.sleep(2)
         if payload:
             num_pkts += 1
             logger.debug(
@@ -501,6 +502,7 @@ class Network:
                 sent += 1
         # Update stats
         self.stats_tsch_pkt_sent += num_pkts
+        time.sleep(2)
         return sent == num_pkts
 
     def send_tsch_packet(self, payload, sf):
