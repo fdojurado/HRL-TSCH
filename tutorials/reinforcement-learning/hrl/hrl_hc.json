@@ -1,9 +1,9 @@
 {
     "name": "native controller approx model",
-    "controller_type": "native controller",
+    "controller_type": "USB controller",
     "network": {
         "name": "Cooja",
-        "processing_window": 600
+        "processing_window": 1000
     },
     "sink_comm": {
         "name": "socket",
