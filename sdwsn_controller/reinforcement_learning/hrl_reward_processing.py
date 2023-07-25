@@ -209,6 +209,8 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         return delay
 
     def __get_network_power(self):
+        # Noise standard deviation
+        sigma = 1.8
         power_off = 540.5
         # Weights for importance of each power contribution
         weights = {
@@ -220,10 +222,19 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         for node in self.__network.nodes.values():
             if node.id > 1:
                 num_rx_slots = node.tsch_get_num_rx()
+                num_tx_slots = node.tsch_get_num_tx()
                 power_val = power_off + weights['rx_weight'] * num_rx_slots + \
-                    weights['tx_weight'] * node.tsch_get_num_tx()
+                    weights['tx_weight'] * num_tx_slots
+                # noise scale factor
+                noise_scale_factor_rx = num_rx_slots * sigma * 1.1
+                noise_scale_factor_tx = num_tx_slots * sigma
+                # Calculate the noise
+                noise_rx = np.random.normal(0, noise_scale_factor_rx)
+                noise_tx = np.random.normal(0, noise_scale_factor_tx)
+                # Add the noise to the power
+                power_val += noise_rx + noise_tx
                 power[node.id] = power_val
-                # print(f"Power for node {node.id}: {power[node.id]}")
+                print(f"Power for node {node.id}: {power[node.id]}")
         # print(f"Total power: {power}")
         # Calculate the average power
         power_avg = sum(power.values()) / len(power)
