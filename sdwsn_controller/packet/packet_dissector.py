@@ -55,6 +55,9 @@ class PacketDissector():
             return
         # Let's now process the sdn IP packet
         pkt = self.process_sdn_ip_packet(serial_pkt.payload)
+        # Add to statistics the number of packets received
+        self.network.nodes_stats_increment(
+            pkt.scr, "num_rcv_packets", len(serial_pkt.payload))
         # We exit processing if empty result returned
         if (not pkt):
             return
@@ -62,6 +65,14 @@ class PacketDissector():
         protocol = pkt.vap & b
         match protocol:
             case sdn_protocols.SDN_PROTO_NA:
+                # Add to statistics the number of NA packets received
+                self.network.nodes_stats_increment(pkt.scr, "num_na_packets")
+                # Add to statistics the number of NA bytes received
+                self.network.nodes_stats_increment(
+                    pkt.scr, "num_na_bytes", len(serial_pkt.payload))
+                # Add to statistics the number of forwarded packets to the parent
+                self.network.nodes_stats_increment(
+                    pkt.scr, "num_forwarded_packets", len(serial_pkt.payload))
                 logger.debug("Processing NA packet")
                 na_pkt = self.process_na_packet(pkt)
                 if na_pkt is None:
@@ -90,6 +101,15 @@ class PacketDissector():
                                       payload_unpacked.etx)
                 return
             case sdn_protocols.SDN_PROTO_DATA:
+                # Add to statistics the number of data packets received
+                self.network.nodes_stats_increment(
+                    pkt.scr, "num_data_packets")
+                # Add to statistics the number of data bytes received
+                self.network.nodes_stats_increment(
+                    pkt.scr, "num_data_bytes", len(serial_pkt.payload))
+                # Add to statistics the number of forwarded packets to the parent
+                self.network.nodes_stats_increment(
+                    pkt.scr, "num_forwarded_packets", len(serial_pkt.payload))
                 logger.debug("Processing data packet")
                 data_pkt = self.process_data_packet(pkt)
                 if data_pkt is None:
@@ -203,7 +223,7 @@ class PacketDissector():
         # sdn IP packet succeed
         logger.debug("succeed unpacking SDN NA packet")
         return pkt
-    
+
     def clear(self):
         self.ack_pkt = None
         self.cycle_sequence = 0

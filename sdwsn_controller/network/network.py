@@ -133,6 +133,72 @@ class Network:
             node.performance_metrics_clear()
 
     # ---------------------------------------------------------------------------
+    def nodes_stats_increment(self, node_id: int, stat: str,
+                              bytes: Optional[int] = None) -> None:
+        node = self.nodes_add(node_id)
+        if stat == 'num_rcv_packets':
+            node.stats_inc_num_rcv_packets()
+            assert bytes is not None
+            node.stats_inc_num_rcv_bytes(bytes)
+        elif stat == 'num_na_packets':
+            node.stats_inc_num_na_packets()
+        elif stat == 'num_data_packets':
+            node.stats_inc_num_data_packets()
+        elif stat == 'num_forwarded_packets':
+            # Increment forwarded packets for all parents of node_id
+            network_children = self.nodes_children()
+            if network_children is None:
+                return
+            for node_id, children in network_children.items():
+                if node.id in children:
+                    parent = self.nodes_get(node_id)
+                    parent.stats_inc_num_forwarded_packets()
+                    parent.stats_inc_num_forwarded_bytes(bytes)
+        elif stat == 'num_na_bytes':
+            assert bytes is not None
+            node.stats_inc_num_na_bytes(bytes)
+        elif stat == 'num_data_bytes':
+            assert bytes is not None
+            node.stats_inc_num_data_bytes(bytes)
+        else:
+            logger.warning(f'Unknown stat {stat}')
+
+    def nodes_stats_reset(self) -> None:
+        for node in self.nodes.values():
+            node.stats_clear()
+
+    def nodes_stats_print(self) -> None:
+        table = Table(title="Network nodes stats")
+
+        table.add_column("Node", justify="center", style="cyan")
+        table.add_column("num_rcv_packets", justify="center", style="magenta")
+        table.add_column("num_rcv_bytes", justify="center", style="magenta")
+        table.add_column("num_na_packets", justify="center", style="green")
+        table.add_column("num_na_bytes", justify="center", style="green")
+        table.add_column("num_data_packets", justify="center", style="yellow")
+        table.add_column("num_data_bytes", justify="center", style="yellow")
+        table.add_column("num_forwarded_packets",
+                         justify="center", style="yellow")
+        table.add_column("num_forwarded_bytes",
+                         justify="center", style="yellow")
+
+        for node in self.nodes.values():
+            if node.id > 1:
+                table.add_row(
+                    node.sid,
+                    str(node.stats_num_rcv_packets()),
+                    str(node.stats_num_rcv_bytes()),
+                    str(node.stats_num_na_packets()),
+                    str(node.stats_num_na_bytes()),
+                    str(node.stats_num_data_packets()),
+                    str(node.stats_num_data_bytes()),
+                    str(node.stats_num_forwarded_packets()),
+                    str(node.stats_num_forwarded_bytes())
+                )
+
+        logger.info(f"Network nodes stats\n{common.log_table(table)}")
+
+    # ---------------------------------------------------------------------------
     # Based on the routing DiGraph, we calculate the number of children
     # of each node
     def nodes_children(self) -> Dict[int, int]:
@@ -141,6 +207,8 @@ class Network:
         # Lets create a new graph from the edges of the routing graph
         # and the nodes of the routing graph
         G = nx.DiGraph()
+        if self.routing_graph is None:
+            return None
         for edge in self.routing_graph.edges:
             G.add_edge(edge[0], edge[1])
         # print(f'G2 edges: {G.edges} nodes: {G.nodes}')
@@ -148,6 +216,13 @@ class Network:
             children[node] = list(nx.dfs_preorder_nodes(G, node))[1:]
             # print(f'Node {node} has {children[node]} children')
         return children
+
+    # Get parent of node
+    def node_parent(self, node: Node) -> Node:
+        for node_id, children in self.nodes_children().items():
+            if node.id in children:
+                return self.nodes_get(node_id)
+        return None
 
     def nodes_congestion_probability(self) -> Dict[int, float]:
         list_flows = self.nodes_children()

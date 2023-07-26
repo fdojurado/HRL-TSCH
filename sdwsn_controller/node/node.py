@@ -19,11 +19,12 @@ import logging
 import numpy as np
 
 from sdwsn_controller.neighbors.neighbor import NeighborTable, Neighbor
+from sdwsn_controller.tsch.schedule import TSCHScheduleTable, TSCHSchedule
 from sdwsn_controller.performance_metrics.energy import EnergySamples
 from sdwsn_controller.performance_metrics.delay import DelaySamples
 from sdwsn_controller.performance_metrics.pdr import PDRSamples
 from sdwsn_controller.routing.route import RoutingTable, Route
-from sdwsn_controller.tsch.schedule import TSCHScheduleTable, TSCHSchedule
+from sdwsn_controller.statistics.stats import Stats
 
 from sdwsn_controller.tsch.schedule import cell_type
 
@@ -53,7 +54,70 @@ class Node():
         self.pdr = PDRSamples(self)
         self.rank = rank
         self.cycle_seq = cycle_seq
+        self.stats = Stats()
         self.reset_stats()
+
+    # ---------------------------------------------------------------------------
+    def stats_inc_num_rcv_packets(self):
+        self.stats.inc_num_rcv_packets()
+
+    def stats_inc_num_rcv_bytes(self, num_bytes):
+        self.stats.inc_num_rcv_bytes(num_bytes)
+
+    def stats_inc_num_na_packets(self):
+        self.stats.inc_num_na_packets()
+
+    def stats_inc_num_na_bytes(self, num_bytes):
+        self.stats.inc_num_na_bytes(num_bytes)
+
+    def stats_inc_num_data_packets(self):
+        self.stats.inc_num_data_packets()
+
+    def stats_inc_num_data_bytes(self, num_bytes):
+        self.stats.inc_num_data_bytes(num_bytes)
+
+    def stats_inc_num_forwarded_packets(self):
+        self.stats.inc_num_forwarded_packets()
+
+    def stats_inc_num_forwarded_bytes(self, num_bytes):
+        self.stats.inc_num_forwarded_bytes(num_bytes)
+
+    def stats_num_rcv_packets(self):
+        return self.stats.num_rcv_packets
+
+    def stats_num_na_packets(self):
+        return self.stats.num_na_packets
+
+    def stats_num_data_packets(self):
+        return self.stats.num_data_packets
+
+    def stats_num_forwarded_packets(self):
+        return self.stats.num_forwarded_packets
+
+    def stats_num_na_bytes(self):
+        return self.stats.num_na_bytes
+
+    def stats_num_data_bytes(self):
+        return self.stats.num_data_bytes
+
+    def stats_num_forwarded_bytes(self):
+        return self.stats.num_forwarded_bytes
+
+    def stats_num_rcv_bytes(self):
+        return self.stats.num_rcv_bytes
+
+    def stats_clear(self):
+        self.stats.clear()
+
+    def stats_print(self):
+        logger.info(f"Node {self.id} stats:")
+        logger.info(
+            f"  Number of received packets: {self.stats_num_rcv_packets()}")
+        logger.info(f"  Number of NA packets: {self.stats_num_na_packets()}")
+        logger.info(
+            f"  Number of data packets: {self.stats_num_data_packets()}")
+        logger.info(
+            f"  Number of forwarded packets: {self.stats_num_forwarded_packets()}")
 
     # ---------------------------------------------------------------------------
 
@@ -293,11 +357,13 @@ class Node():
         self.energy.clear()
         self.delay.clear()
         self.pdr.clear()
+        self.stats_clear()
 
     def performance_metrics_clear(self):
         self.energy_clear()
         self.delay_clear()
         self.pdr_clear()
+        self.stats_clear()
 
     def reset_stats(self):
         self.tsch_pkt_sent = 0
