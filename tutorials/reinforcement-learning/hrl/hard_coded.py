@@ -200,6 +200,8 @@ def evaluation(env, model_path, controller):
     metrics_df = get_metrics_df(metrics, column_names)
     df = pd.concat([df, metrics_df], ignore_index=True)
     print(df.to_string())
+    # Print statistics
+    controller.network.nodes_stats_print()
     # print("-------------------Metrics 0.1 ----------------")
     # controller.network.tsch_print()
     # controller.send_tsch_schedules()

@@ -155,7 +155,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         # Get the network throughput
         network_throughput = self.__get_network_throughput()
         # Get the network power
-        network_power = self.__get_network_power()
+        network_power = self.__get_network_power(network_throughput)
         # print(f"Network power: {network_power}")
         # Normalize the network power
         normalized_network_power = network_power / 4000
@@ -366,24 +366,20 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                 throughput[node.id] = throughput_obj
                 # Print the throughput object
                 print(throughput[node.id])
+        return throughput
 
-    def __get_network_power(self):
+    def __get_network_power(self, network_throughput: dict):
         # Get the power for each node
         power = {}
         # Get children of the whole network
         children = self.__network.nodes_children()
-        data_period = self.__network.data_period
-        print(f"Data period: {data_period}")
-        na_period = self.__network.na_period
-        print(f"NA period: {na_period}")
         # Number of data packets per second
-        node_data_pkts_per_second = 1 / (data_period+0.6)
+        node_data_pkts_per_second = 1 / (self.__network.data_period+0.6)
         # Number of NA packets per second
-        node_na_pkts_per_second = 1 / (na_period+0.7)
+        node_na_pkts_per_second = 1 / (self.__network.na_period+0.7)
         # Number of packets per second
         node_traffic_pkts_per_second = node_data_pkts_per_second + \
             node_na_pkts_per_second
-        print(f"Number of packets per second: {node_traffic_pkts_per_second}")
         # Number of data packets in 2.5 minutes
         node_data_pkts = node_data_pkts_per_second * 150
         # Number of NA packets in 2.5 minutes
@@ -395,31 +391,24 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         print(f"Number of packets in 2.5 minutes: {node_traffic_pkts}")
         for node in self.__network.nodes.values():
             if node.id > 1:
-                num_rx_slots = node.tsch_get_num_rx()
-                num_tx_slots = node.tsch_get_num_tx()
-                print(f"Calculating power for node {node.id}")
-                print(f"Number of Rx slots: {num_rx_slots}")
-                print(f"Number of Tx slots: {num_tx_slots}")
-                # Number of children of node
-                num_children = len(children[node.id])
-                print(f"Number of children: {num_children}")
-                # Number of packets per second received from children
-                children_traffic_pkts_per_second = \
-                    num_children * node_traffic_pkts_per_second
-                # Total number of packets per second
-                total_traffic_pkts_per_second = \
-                    node_traffic_pkts_per_second + \
-                    children_traffic_pkts_per_second
-                print(
-                    f"Total number of packets per second: {total_traffic_pkts_per_second}")
-                throughput_max_network = self.__network.tsch_throughput_max_tx_pkts()
-                throughput_max_pkts = throughput_max_network[node.id]
-                print(f"Throughput max pkts: {throughput_max_pkts}")
-                # print(f"Estimated power for node {node.id}: {power[node.id]}")
-        # print(f"Total power: {power}")
-        # Calculate the average power
-        # power_avg = sum(power.values()) / len(power)
+                power_comsumption = self.power_consumption_calc(node)
         return 0
+
+    def power_consumption_calc(self, node: Node):
+        num_rx_slots = node.tsch_get_num_rx()
+        num_tx_slots = node.tsch_get_num_tx()
+        print(f"Calculating power for node {node.id}")
+        print(f"Number of Rx slots: {num_rx_slots}")
+        print(f"Number of Tx slots: {num_tx_slots}")
+        fra = 0
+        flisten = 0
+        energy_tx = 106  # uJ
+        energy_tx_ack = 70  # uJ
+        energy_rx = 110  # uJ
+        energy_rx_ack = 79  # uJ
+        energy_listen = 0
+        power_tx = fra * (energy_tx + energy_tx_ack)
+        power_rx = fra * (energy_rx + energy_rx_ack) + flisten * energy_listen
 
     def __get_network_packet_loss(self):
         # Get the packet loss for each node
