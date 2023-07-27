@@ -31,6 +31,97 @@ SLOT_DURATION = 10
 logger = logging.getLogger(f'main.{__name__}')
 
 
+class Throughput():
+    def __init__(
+            self,
+            data_pkts_per_second: float = 0,
+            na_pkts_per_second: float = 0,
+
+    ) -> None:
+        self.__data_pkts_throughput = 0
+        self.__na_pkts_throughput = 0
+        self.__max_tx_throughput_capacity = 0
+        # Rx throughput - Children throughput
+        self.rx_na_throughput = {}
+        self.rx_data_throughput = {}
+        # Dictionary to store the maximum throughput capacity of each child
+        # The key is the node id and the value is the maximum throughput
+        self.max_rx_throughput_capacity_per_child = {}
+        self.data_pkts_per_second = data_pkts_per_second
+        self.na_pkts_per_second = na_pkts_per_second
+        self.total_pkts_per_second = data_pkts_per_second + na_pkts_per_second
+
+    @property
+    def max_tx_throughput_capacity(self):
+        return self.__max_tx_throughput_capacity
+
+    @max_tx_throughput_capacity.setter
+    def max_tx_throughput_capacity(self, value):
+        self.__max_tx_throughput_capacity = value
+
+    @property
+    def data_pkts_throughput(self):
+        return self.__data_pkts_throughput
+
+    @data_pkts_throughput.setter
+    def data_pkts_throughput(self, value):
+        self.__data_pkts_throughput = value
+
+    @property
+    def na_pkts_throughput(self):
+        return self.__na_pkts_throughput
+
+    @na_pkts_throughput.setter
+    def na_pkts_throughput(self, value):
+        self.__na_pkts_throughput = value
+
+    def overall_data_pkts_throughput(self):
+        # Sum all data and NA packets throughput from children
+        return self.data_pkts_throughput + \
+            sum(self.rx_data_throughput.values())
+
+    def overall_na_pkts_throughput(self):
+        return self.na_pkts_throughput + sum(self.rx_na_throughput.values())
+
+    def total_rx_throughput_per_child(self):
+        throughput_per_child = {}
+        for child in self.rx_data_throughput:
+            throughput_per_child[child] = self.rx_data_throughput[child] + \
+                self.rx_na_throughput[child]
+        return throughput_per_child
+
+    def overall_pkts_throughput(self):
+        overall_throughput = self.overall_data_pkts_throughput() + \
+            self.overall_na_pkts_throughput()
+        if overall_throughput > self.max_tx_throughput_capacity:
+            throughput_per_child = (self.max_tx_throughput_capacity-(self.data_pkts_throughput+self.na_pkts_throughput)) / \
+                len(self.rx_data_throughput)
+            # How much data and NA packets throughput per child
+            data_throughput_per_child = throughput_per_child * \
+                (self.data_pkts_per_second / self.total_pkts_per_second)
+            na_throughput_per_child = throughput_per_child * \
+                (self.na_pkts_per_second / self.total_pkts_per_second)
+            # Update the data and NA packets throughput per child
+            for child in self.rx_data_throughput:
+                self.rx_data_throughput[child] = data_throughput_per_child
+                self.rx_na_throughput[child] = na_throughput_per_child
+            return self.max_tx_throughput_capacity
+        else:
+            return overall_throughput
+
+    def __str__(self) -> str:
+        return f"Data throughput: {self.data_pkts_throughput}, " \
+            f"NA throughput: {self.na_pkts_throughput}, " \
+            f"Max Tx throughput capacity: {self.max_tx_throughput_capacity}, " \
+            f"Rx data throughput: {self.rx_data_throughput}, " \
+            f"Rx NA throughput: {self.rx_na_throughput}, " \
+            f"Max Rx throughput capacity per child: {self.max_rx_throughput_capacity_per_child}, " \
+            f"Total Rx throughput per child: {self.total_rx_throughput_per_child()}, " \
+            f"Overall data throughput: {self.overall_data_pkts_throughput()}, " \
+            f"Overall NA throughput: {self.overall_na_pkts_throughput()}, " \
+            f"Overall throughput: {self.overall_pkts_throughput()}"
+
+
 class HierarchicalRLRewardProcessing(RewardProcessing):
     def __init__(
         self,
@@ -61,6 +152,8 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         # Assert that the normalized network delay is between 0 and 1
         assert normalized_network_delay >= 0 and \
             normalized_network_delay <= 1
+        # Get the network throughput
+        network_throughput = self.__get_network_throughput()
         # Get the network power
         network_power = self.__get_network_power()
         # print(f"Network power: {network_power}")
@@ -208,37 +301,125 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         # print(f"Delay: {delay}")
         return delay
 
+    def __get_network_throughput(self):
+        # Get the throughput for each node
+        throughput = {}
+        # Get children of the whole network
+        children = self.__network.nodes_children()
+        # Number of data packets per second
+        node_data_pkts_per_second = 1 / (self.__network.data_period+0.6)
+        # Number of NA packets per second
+        node_na_pkts_per_second = 1 / (self.__network.na_period+0.7)
+        # Number of packets per second
+        node_traffic_pkts_per_second = node_data_pkts_per_second + \
+            node_na_pkts_per_second
+        # Organized the routing paths by depth
+        paths = self.__network.routes_get_paths_by_depth()
+        # Lets loop through the paths from decreasing depth
+        for depth in sorted(paths.keys(), reverse=True):
+            # print(f"Depth: {depth}")
+            # Lets loop through the nodes in the path
+            for node in paths[depth]:
+                print(f"Calculating throughput for node {node.id}")
+                throughput_obj = Throughput(
+                    data_pkts_per_second=node_data_pkts_per_second,
+                    na_pkts_per_second=node_na_pkts_per_second)
+                # Throughput of the node
+                throughput_obj.data_pkts_throughput = \
+                    node_data_pkts_per_second
+                throughput_obj.na_pkts_throughput = \
+                    node_na_pkts_per_second
+                # Get the maximum Tx throughput for the node
+                throughput_max_tx = self.__network.tsch_throughput_max_tx_pkts()
+                throughput_obj.max_tx_throughput_capacity = \
+                    throughput_max_tx[node.id]
+                # Get the maximum Rx throughput capacity per child
+                throughput_max_rx = self.__network.tsch_throughput_max_rx_pkts(
+                    node=node)
+                for child in children[node.id]:
+                    # Check if the child is a immediate child of the node
+                    if child in throughput_max_rx:
+                        throughput_obj.max_rx_throughput_capacity_per_child[child] = \
+                            throughput_max_rx[child]
+                # Get the throughput of its children
+                for child in children[node.id]:
+                    # Check if the child is in the local throughput dictionary
+                    if child in throughput and child in throughput_max_rx:
+                        if throughput[child].overall_pkts_throughput() > \
+                                throughput_obj.max_rx_throughput_capacity_per_child[child]:
+                            throughput_obj.rx_data_throughput[child] = \
+                                throughput_obj.max_rx_throughput_capacity_per_child[child] * \
+                                (node_data_pkts_per_second /
+                                    node_traffic_pkts_per_second)
+                            throughput_obj.rx_na_throughput[child] = \
+                                throughput_obj.max_rx_throughput_capacity_per_child[child] * \
+                                (node_na_pkts_per_second /
+                                    node_traffic_pkts_per_second)
+                        else:
+                            throughput_obj.rx_data_throughput[child] = \
+                                throughput[child].overall_data_pkts_throughput()
+                            throughput_obj.rx_na_throughput[child] = \
+                                throughput[child].overall_na_pkts_throughput()
+                # Call overall throughput to update the throughput of the node
+                throughput_obj.overall_pkts_throughput()
+                # Put throughput object in the throughput dictionary
+                throughput[node.id] = throughput_obj
+                # Print the throughput object
+                print(throughput[node.id])
+
     def __get_network_power(self):
-        # Noise standard deviation
-        sigma = 1.8
-        power_off = 540.5
-        # Weights for importance of each power contribution
-        weights = {
-            'rx_weight': 289.5,
-            'tx_weight': 3.5
-        }
         # Get the power for each node
         power = {}
+        # Get children of the whole network
+        children = self.__network.nodes_children()
+        data_period = self.__network.data_period
+        print(f"Data period: {data_period}")
+        na_period = self.__network.na_period
+        print(f"NA period: {na_period}")
+        # Number of data packets per second
+        node_data_pkts_per_second = 1 / (data_period+0.6)
+        # Number of NA packets per second
+        node_na_pkts_per_second = 1 / (na_period+0.7)
+        # Number of packets per second
+        node_traffic_pkts_per_second = node_data_pkts_per_second + \
+            node_na_pkts_per_second
+        print(f"Number of packets per second: {node_traffic_pkts_per_second}")
+        # Number of data packets in 2.5 minutes
+        node_data_pkts = node_data_pkts_per_second * 150
+        # Number of NA packets in 2.5 minutes
+        node_na_pkts = node_na_pkts_per_second * 150
+        # Number of packets in 2.5 minutes
+        node_traffic_pkts = node_data_pkts + node_na_pkts
+        print(f"Number of data packets in 2.5 minutes: {node_data_pkts}")
+        print(f"Number of NA packets in 2.5 minutes: {node_na_pkts}")
+        print(f"Number of packets in 2.5 minutes: {node_traffic_pkts}")
         for node in self.__network.nodes.values():
             if node.id > 1:
                 num_rx_slots = node.tsch_get_num_rx()
                 num_tx_slots = node.tsch_get_num_tx()
-                power_val = power_off + weights['rx_weight'] * num_rx_slots + \
-                    weights['tx_weight'] * num_tx_slots
-                # noise scale factor
-                noise_scale_factor_rx = num_rx_slots * sigma * 1.1
-                noise_scale_factor_tx = num_tx_slots * sigma
-                # Calculate the noise
-                noise_rx = np.random.normal(0, noise_scale_factor_rx)
-                noise_tx = np.random.normal(0, noise_scale_factor_tx)
-                # Add the noise to the power
-                power_val += noise_rx + noise_tx
-                power[node.id] = power_val
-                print(f"Power for node {node.id}: {power[node.id]}")
+                print(f"Calculating power for node {node.id}")
+                print(f"Number of Rx slots: {num_rx_slots}")
+                print(f"Number of Tx slots: {num_tx_slots}")
+                # Number of children of node
+                num_children = len(children[node.id])
+                print(f"Number of children: {num_children}")
+                # Number of packets per second received from children
+                children_traffic_pkts_per_second = \
+                    num_children * node_traffic_pkts_per_second
+                # Total number of packets per second
+                total_traffic_pkts_per_second = \
+                    node_traffic_pkts_per_second + \
+                    children_traffic_pkts_per_second
+                print(
+                    f"Total number of packets per second: {total_traffic_pkts_per_second}")
+                throughput_max_network = self.__network.tsch_throughput_max_tx_pkts()
+                throughput_max_pkts = throughput_max_network[node.id]
+                print(f"Throughput max pkts: {throughput_max_pkts}")
+                # print(f"Estimated power for node {node.id}: {power[node.id]}")
         # print(f"Total power: {power}")
         # Calculate the average power
-        power_avg = sum(power.values()) / len(power)
-        return power_avg
+        # power_avg = sum(power.values()) / len(power)
+        return 0
 
     def __get_network_packet_loss(self):
         # Get the packet loss for each node
@@ -283,6 +464,7 @@ def cooja_get_network_power(network):
     for node in network.nodes.values():
         if node.id > 1:
             power[node.id] = node.energy_get_last()
+            print(f"Cooja power for node {node.id}: {power[node.id]}")
     # Print the power
     # print(f"Cooja power samples: {power}")
     # Calculate the average power

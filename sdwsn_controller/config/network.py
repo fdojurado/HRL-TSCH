@@ -17,6 +17,8 @@
 
 # Default values
 DEFAULT_PROC_WINDOW = 200
+DEFAULT_DATA_PERIOD = 1
+DEFAULT_NA_PERIOD = 3
 DEFAULT_HOST = 'localhost'
 DEFAULT_PORT = 1883
 DEFAULT_TSCH_MAX_CHANNEL = 3
@@ -25,6 +27,8 @@ DEFAULT_TSCH_MAX_SLOTFRAME = 500
 # Keys in the JSON configuration file
 NAME = "name"
 PROCESSING_WINDOW = 'processing_window'
+DATA_PERIOD = 'data_period'
+NA_PERIOD = 'na_period'
 HOST = "host"
 PORT = 'port'
 TSCH = 'tsch'
@@ -46,7 +50,9 @@ class NETWORKConfig:
 
     def __init__(self,
                  name=None,
-                 processing_window=DEFAULT_PROC_WINDOW
+                 processing_window=DEFAULT_PROC_WINDOW,
+                 data_period=None,
+                 na_period=None,
                  ):
         """Initialize a :class:`.MQTTConfig` object.
 
@@ -65,6 +71,8 @@ class NETWORKConfig:
         """
         self.name = name
         self.processing_window = processing_window
+        self.data_period = data_period
+        self.na_period = na_period
 
     @classmethod
     def from_json(cls, json_object=None):
@@ -91,5 +99,7 @@ class NETWORKConfig:
         return cls(
             name=json_object.get(NAME),
             processing_window=json_object.get(
-                PROCESSING_WINDOW, DEFAULT_PROC_WINDOW)
+                PROCESSING_WINDOW, DEFAULT_PROC_WINDOW),
+            data_period=json_object.get(DATA_PERIOD, DEFAULT_DATA_PERIOD),
+            na_period=json_object.get(NA_PERIOD, DEFAULT_NA_PERIOD)
         )

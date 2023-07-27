@@ -45,6 +45,9 @@ class Network:
         processing_window = config.network.processing_window
         tsch_max_ch = config.tsch.max_channel
         tsch_max_sf = config.tsch.max_slotframe
+        self.slot_duration = config.tsch.slot_duration
+        self.data_period = config.network.data_period
+        self.na_period = config.network.na_period
         self.nodes: Dict[int, Node] = {}
         self.max_node_id: int = 0
         self.socket: Any = socket
@@ -295,6 +298,27 @@ class Network:
             routes[node] = node.routes_get()
         return routes
 
+    def routes_get_paths_by_depth(self) -> Dict[int, List[List[Node]]]:
+        """
+        This function returns a dictionary with the paths from all nodes to the
+        sink node. The key of the dictionary is the depth of the path.
+
+        Returns:
+            Dict[int, List[List[Node]]]: A dictionary with the paths from all
+            nodes to the sink node. The key of the dictionary is the depth of
+            the path.
+        """
+        paths = {}
+        for node in self.nodes.values():
+            if node.id >= 1:
+                path = self.routes_get_path(node, self.nodes_get(0))
+                depth = len(path)-1
+                if depth not in paths:
+                    paths[depth] = []
+                if node not in paths[depth]:
+                    paths[depth].append(node)
+        return paths
+
     # Get path from src to dst
     def routes_get_path(self, src: Node, dst: Node) -> List[Node]:
         path = []
@@ -462,6 +486,58 @@ class Network:
             table.add_row(*row)
 
         logger.info(f"TSCH schedules table grid\n{common.log_table(table)}")
+
+    def tsch_throughput_max_tx_pkts(self) -> Dict[int, float]:
+        """
+        Calculate the maximum throughput, in pkts/sec, of each node in the
+        network by considering the number of Tx slots of each node.
+
+        Returns:
+            Dict[int, float]: Dictionary with the maximum throughput
+            of each node.
+        """
+        throughput = {}
+        # Calculate the throughput in pkts per second using the
+        # slotframe size variable
+        slotframes_per_sec = 1 / \
+            (self.tsch_slotframe_size*self.slot_duration*10**(-3))
+        for node in self.nodes.values():
+            if node.id == 1:
+                num_rx_slots = node.tsch_get_num_rx()
+                throughput[node.id] = (self.tsch_slotframe_size-num_rx_slots) * \
+                    slotframes_per_sec
+            else:
+                num_tx_slots = node.tsch_get_num_tx()
+                throughput[node.id] = num_tx_slots * \
+                    slotframes_per_sec
+        return throughput
+
+    def tsch_throughput_max_rx_pkts(self, node: Node) -> float:
+        """
+        Calculate the maximum throughput, in pkts/sec, of a node in the
+        network by considering the number of Rx slots of the node.
+
+        Args:
+            node (Node): Node
+
+        Returns:
+            float: Maximum throughput of the node in pkts/sec.
+        """
+        throughput = {}
+        # Get the number of rx slots per dst_id
+        num_rx_slots_per_dst = {}
+        for slot in node.tsch_get_all_rx():
+            if slot.dst_id not in num_rx_slots_per_dst:
+                num_rx_slots_per_dst[slot.dst_id] = 0
+            num_rx_slots_per_dst[slot.dst_id] += 1
+        # Calculate the throughput for each dst_id
+        for dst_id, num_rx_slots in num_rx_slots_per_dst.items():
+            # Calculate the throughput in pkts per second using the
+            slotframes_per_sec = 1 / \
+                (self.tsch_slotframe_size*self.slot_duration*10**(-3))
+            throughput[dst_id] = num_rx_slots * \
+                slotframes_per_sec
+        return throughput
 
     def tsch_delay_path(self, src: Node, dst: Node,
                         root_ts: int = 0) -> int:
