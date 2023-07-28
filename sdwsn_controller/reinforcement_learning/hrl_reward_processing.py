@@ -75,13 +75,19 @@ class Throughput():
     def na_pkts_throughput(self, value):
         self.__na_pkts_throughput = value
 
+    def overall_rx_data_pkts_throughput(self):
+        return sum(self.rx_data_throughput.values())
+
     def overall_data_pkts_throughput(self):
         # Sum all data and NA packets throughput from children
         return self.data_pkts_throughput + \
-            sum(self.rx_data_throughput.values())
+            self.overall_rx_data_pkts_throughput()
+
+    def overall_rx_na_pkts_throughput(self):
+        return sum(self.rx_na_throughput.values())
 
     def overall_na_pkts_throughput(self):
-        return self.na_pkts_throughput + sum(self.rx_na_throughput.values())
+        return self.na_pkts_throughput + self.overall_rx_na_pkts_throughput()
 
     def total_rx_throughput_per_child(self):
         throughput_per_child = {}
@@ -390,25 +396,95 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         print(f"Number of NA packets in 2.5 minutes: {node_na_pkts}")
         print(f"Number of packets in 2.5 minutes: {node_traffic_pkts}")
         for node in self.__network.nodes.values():
-            if node.id > 1:
-                power_comsumption = self.power_consumption_calc(node)
+            if node.id >= 1:
+                power_comsumption = self.power_consumption_calc(
+                    node=node, network_throughput=network_throughput)
         return 0
 
-    def power_consumption_calc(self, node: Node):
+    def power_consumption_calc(self, node: Node, network_throughput: dict):
         num_rx_slots = node.tsch_get_num_rx()
         num_tx_slots = node.tsch_get_num_tx()
         print(f"Calculating power for node {node.id}")
         print(f"Number of Rx slots: {num_rx_slots}")
         print(f"Number of Tx slots: {num_tx_slots}")
-        fra = 0
+        power_offset = 8040  # uW
+        fra_na = 0
+        fra_data = 0
+        # fra_rx_na = 0
+        # fra_rx_data = 0
         flisten = 0
-        energy_tx = 106  # uJ
-        energy_tx_ack = 70  # uJ
-        energy_rx = 110  # uJ
-        energy_rx_ack = 79  # uJ
-        energy_listen = 0
-        power_tx = fra * (energy_tx + energy_tx_ack)
-        power_rx = fra * (energy_rx + energy_rx_ack) + flisten * energy_listen
+        energy_tx_na = 130  # uJ
+        energy_tx_data = 100  # uJ
+        energy_tx_rx_ack = 60  # uJ
+        energy_rx_na = 137  # uJ
+        energy_rx_data = 107  # uJ
+        energy_rx_tx_ack = 55  # uJ
+        energy_listen = 40  # uJ
+        # Calculate fra_na -  How many NA packets were transmitted
+        # in the last 2.5 minutes
+        fra_na = network_throughput[node.id].overall_na_pkts_throughput() * 150
+        print(f'Node {node.id} transmitted {fra_na} NA packets')
+        # Calculate fra_data -  How many data packets were transmitted
+        # in the last 2.5 minutes
+        fra_data = network_throughput[node.id].overall_data_pkts_throughput(
+        ) * 150
+        print(f'Node {node.id} transmitted {fra_data} data packets')
+        print(f'Node {node.id} transmitted {fra_data+fra_na} packets')
+        # Tx
+        power_tx_na = fra_na * (energy_tx_na + energy_tx_rx_ack)/150
+        power_tx_data = fra_data * (energy_tx_data + energy_tx_rx_ack)/150
+        power_tx = power_tx_na + power_tx_data
+        # Count na packets transmitted by children
+        num_na_pkt_tx_children = 0
+        # Count data packets transmitted by children
+        num_data_pkt_tx_children = 0
+        # Calculate flisten - How many times the node was idle listening for each child
+        for child in network_throughput[node.id].rx_data_throughput:
+            # How many data packets did the child transmit
+            child_data_pkts = network_throughput[child].overall_data_pkts_throughput(
+            ) * 150
+            print(
+                f'Node {node.id} received {child_data_pkts} data packets from child {child}')
+            # How many NA packets did the child transmit
+            child_na_pkts = network_throughput[child].overall_na_pkts_throughput(
+            ) * 150
+            print(
+                f'Node {node.id} received {child_na_pkts} NA packets from child {child}')
+            # Total number of packets received from the child
+            child_pkts = child_data_pkts + child_na_pkts
+            print(
+                f'Node {node.id} received {child_pkts} packets from child {child}')
+            # What is the capacity of the child in terms of data packets
+            child_data_pkts_capacity = network_throughput[
+                node.id].max_rx_throughput_capacity_per_child[child] * 150
+            print(
+                f'Node {node.id} can receive {child_data_pkts_capacity} data packets from child {child}')
+            # How many times the node was idle listening for the child
+            idle_listening = child_data_pkts_capacity - child_pkts
+            print(f'Node {node.id} was idle listening {idle_listening} times')
+            idle_listening = idle_listening / 150
+            print(
+                f'Node {node.id} was idle listening {idle_listening} per second')
+            flisten += idle_listening
+            # Update the number of NA packets transmitted by children
+            num_na_pkt_tx_children += child_na_pkts
+            # Update the number of data packets transmitted by children
+            num_data_pkt_tx_children += child_data_pkts
+        print(f'Node {node.id} received {num_na_pkt_tx_children} NA packets')
+        print(f'Node {node.id} received {num_data_pkt_tx_children} data packets')
+        # Rx
+        power_rx_na = num_na_pkt_tx_children * \
+            (energy_rx_na + energy_rx_tx_ack)/150
+        power_rx_data = num_data_pkt_tx_children * \
+            (energy_rx_data + energy_rx_tx_ack)/150
+        power_rx = power_rx_na + power_rx_data + flisten * energy_listen
+        # Total power
+        power = power_offset + power_tx + power_rx
+        print(
+            f"Power consumption for node {node.id} when transmitting {fra_data+fra_na} packets: {power_tx}")
+        print(
+            f"Power consumption for node {node.id} when receiving {num_na_pkt_tx_children+num_data_pkt_tx_children} packets: {power_rx}")
+        print(f"Power consumption for node {node.id}: {power}")
 
     def __get_network_packet_loss(self):
         # Get the packet loss for each node
