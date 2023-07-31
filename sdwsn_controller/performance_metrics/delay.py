@@ -77,13 +77,14 @@ class DelaySamples():
         return worst_case
 
     # Return the average worst case delay of the last five worst cases
-    def get_average_worst_case(self) -> int:
+    def get_average_worst_case(self, num_samples: int = 1) -> int:
         worst_cases = []
         for sample in self.samples.values():
             worst_cases.append(sample.delay)
         worst_cases.sort(reverse=True)
-        if len(worst_cases) > 5:
-            worst_cases = worst_cases[:5]
+        assert len(worst_cases) > num_samples
+        if len(worst_cases) > num_samples:
+            worst_cases = worst_cases[:num_samples]
         return sum(worst_cases) / len(worst_cases)
 
     def add_sample(self, seq, delay) -> Delay:

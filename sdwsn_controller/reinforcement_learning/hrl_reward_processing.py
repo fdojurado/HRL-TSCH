@@ -44,6 +44,8 @@ class Throughput():
         # Rx throughput - Children throughput
         self.rx_na_throughput = {}
         self.rx_data_throughput = {}
+        self.rx_na_throughput_for_queueing = {}
+        self.rx_data_throughput_for_queueing = {}
         # Dictionary to store the maximum throughput capacity of each child
         # The key is the node id and the value is the maximum throughput
         self.max_rx_throughput_capacity_per_child = {}
@@ -149,15 +151,6 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         # Print alpha, beta and gamma
         # print(f"Alpha: {alpha}, Beta: {beta}, Delta: {gamma}")
         sample_time = datetime.now().timestamp() * 1000.0
-        # Get the network delay
-        network_delay = self.__get_network_delay()
-        # print(f"Network delay: {network_delay}")
-        # Normalize the network delay
-        normalized_network_delay = network_delay / 1000
-        # print(f"Normalized network delay: {normalized_network_delay}")
-        # Assert that the normalized network delay is between 0 and 1
-        assert normalized_network_delay >= 0 and \
-            normalized_network_delay <= 1
         # Get the network throughput
         network_throughput, network_throughput_avg = self.__get_network_throughput()
         # print(f"Network throughput: {network_throughput}")
@@ -176,6 +169,15 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         # Assert that the normalized network power is between 0 and 1
         assert normalized_network_power >= 0 and \
             normalized_network_power <= 1
+        # Get the network delay
+        network_delay = self.__get_network_delay(network_throughput)
+        # print(f"Network delay: {network_delay}")
+        # Normalize the network delay
+        normalized_network_delay = network_delay / 15000
+        # print(f"Normalized network delay: {normalized_network_delay}")
+        # Assert that the normalized network delay is between 0 and 1
+        assert normalized_network_delay >= 0 and \
+            normalized_network_delay <= 1
         # Get the packet loss
         # packet_loss = self.__get_network_packet_loss()
         # Normalize the packet loss
@@ -228,7 +230,37 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         }
         return info
 
-    def __get_network_delay(self):
+    def __get_network_delay(self, network_throughput: dict):
+        # Calculate the queueing delay for each node
+        queueing_delay = {}
+        nodes_traffic_load = {}
+        for node in self.__network.nodes.values():
+            if node.id > 0:
+                # print(f"Calculating queueing delay for node {node.id}")
+                # Ge the incoming throughput of the node
+                arrival_rate = sum(network_throughput[node.id].rx_data_throughput_for_queueing.values()) + \
+                    sum(network_throughput[node.id].rx_na_throughput_for_queueing.values(
+                    )) + network_throughput[node.id].data_pkts_throughput + network_throughput[node.id].na_pkts_throughput
+                # print(f"Arrival rate: {arrival_rate}")
+                # Get the service rate of the node
+                service_rate = network_throughput[node.id].max_tx_throughput_capacity
+                # print(f"Service rate: {service_rate}")
+                # Calculate the queueing delay
+                node_queueing_delay = arrival_rate / \
+                    (service_rate * (service_rate - arrival_rate))
+                # Traffic load
+                traffic_load = arrival_rate / service_rate
+                nodes_traffic_load[node.id] = traffic_load
+                if traffic_load > 0.6:
+                    node_queueing_delay = 10e3
+                else:
+                    # Queueing delay is in milliseconds
+                    node_queueing_delay = node_queueing_delay * 1000
+                queueing_delay[node.id] = node_queueing_delay
+                # print(
+                #     f"Queueing delay for node {node.id}: {queueing_delay[node.id]}")
+        print(f"Traffic load: {nodes_traffic_load}")
+        print(f"Total queueing delay: {queueing_delay}")
         # Get the delay for each node
         delay = {}
         for node in self.__network.nodes.values():
@@ -241,17 +273,17 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                 sink = self.__network.nodes_get(0)
                 # intermediate delay calculation
                 intermediate_delay = self.__get_network_intermediate_delay(
-                    node, sink)
+                    node, sink, queueing_delay)
                 # print("intermediate delay is ", intermediate_delay)
                 delay[node.id] = intermediate_delay
                 # print(f"Delay for node {node.id}: {delay[node.id]}")
-        # print(f"Total delay: {delay}")
+        print(f"All delays: {delay}")
         # Average the delay
         delay_avg = sum(delay.values()) / len(delay)
         # print(f"Total delay: {delay_sum}")
         return delay_avg
 
-    def __get_network_intermediate_delay(self, src: Node, dst: Node):
+    def __get_network_intermediate_delay(self, src: Node, dst: Node, queueing_delay: dict):
         # print(
         #     f"Getting the longest worst-case delay from {src.id} to {dst.id}")
         # Noise standard deviation
@@ -262,33 +294,27 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         paths = self.__network.routes_get_path(src, dst)
         routing_tuples = [(paths[i], paths[i+1])
                           for i in range(len(paths) - 1)]
+        # Create an empty set to store the nodes in the routing path
+        routing_nodes = set()
+        # print routing_tuples
+        for rt in routing_tuples:
+            routing_nodes.add(rt[0])
+            routing_nodes.add(rt[1])
+        # print all nodes in the routing nodes set
+        # for node_ in routing_nodes:
+        #     print(f"{node_.id}-", end='')
+        # print()
         # Noise scale factor
-        noise_scale_factor = noise_std * len(routing_tuples)
+        noise_scale_factor = noise_std * len(routing_nodes)
         # print(f"Noise scale factor: {noise_scale_factor}")
-        # Confestion probabilities
-        congestion_probabilities = \
-            self.__network.nodes_congestion_probability()
-        # Add the congestion probability of the sink
-        sink = self.__network.nodes_get(1)
-        congestion_probabilities[sink.id] = \
-            self.__network.nodes_congestion_sink(
-            node=routing_tuples[-1][0])
-        # print(f"Congestion probabilities: {congestion_probabilities}")
-        path_congestion_probabilities = {}
-        for link in routing_tuples:
-            destination = link[1]
+        # Queuing delay for each intermediate node from the source to the sink
+        queuing_delay_path = {}
+        for node_ in routing_nodes:
+            destination = node_
             if destination.id > 0:
-                if destination.id == dst.id:
-                    path_congestion_probabilities[destination.id] = 0
-                    continue
-                path_congestion_probabilities[destination.id] = \
-                    congestion_probabilities[destination.id]
-        # print(
-        #     f"Path congestion probabilities: {path_congestion_probabilities}")
-        max_congestion_probability = sum(
-            path_congestion_probabilities.values())
-        # print(
-        #     f"Sum congestion probability: {max_congestion_probability}")
+                queuing_delay_path[destination.id] = queueing_delay[destination.id]
+        # print(f"Queuing delay path: {queuing_delay_path}")
+        queuing = sum(queuing_delay_path.values())
         # For all time slots in the slotframe, get the longest path
         # from the source to the sink
         for ts in range(self.__network.tsch_slotframe_size):
@@ -311,8 +337,9 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         max_worst_case_delay = max(worst_case_delays.values())
         # print(f"Max worst case delay: {max_worst_case_delay}")
         delay = max_worst_case_delay + \
-            max_congestion_probability * self.__network.tsch_slotframe_size * \
-            self.__slot_duration + np.random.normal(0, noise_scale_factor)
+            queuing + np.random.normal(0, noise_scale_factor)
+        if delay < 10e3:
+            delay = delay * 2
         # print(f"Delay: {delay}")
         return delay
 
@@ -374,6 +401,11 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                             throughput_obj.rx_data_throughput[child] = \
                                 throughput[child].overall_data_pkts_throughput()
                             throughput_obj.rx_na_throughput[child] = \
+                                throughput[child].overall_na_pkts_throughput()
+                            # Save the throughput for queueing delay calculation
+                            throughput_obj.rx_data_throughput_for_queueing[child] = \
+                                throughput[child].overall_data_pkts_throughput()
+                            throughput_obj.rx_na_throughput_for_queueing[child] = \
                                 throughput[child].overall_na_pkts_throughput()
                 # Call overall throughput to update the throughput of the node
                 throughput_obj.overall_pkts_throughput()
@@ -517,12 +549,12 @@ def cooja_get_network_delay(network):
     for node in network.nodes.values():
         if node.id > 1:
             # node.delay_print()
-            delay[node.id] = node.delay_get_worst_case()
+            delay[node.id] = node.delay_get_average_worst_case(num_samples=20)
     # Print average delay
-    # print(f"Cooja delay samples: {delay}")
+    print(f"Cooja delay samples: {delay}")
     # Calculate the average delay
     delay_avg = sum(delay.values()) / len(delay)
-    # print(f"Total delay avg: {delay_avg}")
+    print(f"Total delay avg: {delay_avg}")
     return delay_avg
 
 
