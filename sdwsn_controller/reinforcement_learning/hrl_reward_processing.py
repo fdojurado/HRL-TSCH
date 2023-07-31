@@ -413,13 +413,13 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         # fra_rx_na = 0
         # fra_rx_data = 0
         flisten = 0
-        energy_tx_na = 130  # uJ
+        energy_tx_na = 140  # uJ
         energy_tx_data = 100  # uJ
-        energy_tx_rx_ack = 60  # uJ
-        energy_rx_na = 137  # uJ
-        energy_rx_data = 107  # uJ
+        energy_tx_rx_ack = 70  # uJ
+        energy_rx_na = 160  # uJ
+        energy_rx_data = 130  # uJ
         energy_rx_tx_ack = 55  # uJ
-        energy_listen = 40  # uJ
+        energy_listen = 110  # uJ
         # Calculate fra_na -  How many NA packets were transmitted
         # in the last 2.5 minutes
         fra_na = network_throughput[node.id].overall_na_pkts_throughput() * 150
