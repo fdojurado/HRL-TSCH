@@ -145,9 +145,9 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
     def name(self):
         return self.__name
 
-    def calculate_reward(self, alpha, beta, delta, _) -> dict:
-        # Print alpha, beta and delta
-        # print(f"Alpha: {alpha}, Beta: {beta}, Delta: {delta}")
+    def calculate_reward(self, alpha, beta, gamma, _) -> dict:
+        # Print alpha, beta and gamma
+        # print(f"Alpha: {alpha}, Beta: {beta}, Delta: {gamma}")
         sample_time = datetime.now().timestamp() * 1000.0
         # Get the network delay
         network_delay = self.__get_network_delay()
@@ -159,29 +159,36 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         assert normalized_network_delay >= 0 and \
             normalized_network_delay <= 1
         # Get the network throughput
-        network_throughput = self.__get_network_throughput()
+        network_throughput, network_throughput_avg = self.__get_network_throughput()
+        # print(f"Network throughput: {network_throughput}")
+        # Normalize the network throughput
+        normalized_network_throughput = network_throughput_avg / 20
+        # print(f"Normalized network throughput: {normalized_network_throughput}")
+        # Assert that the normalized network throughput is between 0 and 1
+        assert normalized_network_throughput >= 0 and \
+            normalized_network_throughput <= 1
         # Get the network power
         network_power = self.__get_network_power(network_throughput)
         # print(f"Network power: {network_power}")
         # Normalize the network power
-        normalized_network_power = network_power / 4000
+        normalized_network_power = network_power / 50e3
         # print(f"Normalized network power: {normalized_network_power}")
         # Assert that the normalized network power is between 0 and 1
         assert normalized_network_power >= 0 and \
             normalized_network_power <= 1
         # Get the packet loss
-        packet_loss = self.__get_network_packet_loss()
+        # packet_loss = self.__get_network_packet_loss()
         # Normalize the packet loss
-        normalized_packet_loss = packet_loss / 10
+        # normalized_packet_loss = packet_loss / 10
         # print(
         #     f"Normalized network packet loss: {normalized_packet_loss}")
         # Assert that the normalized network packet loss is between 0 and 1
-        assert normalized_packet_loss >= 0 and \
-            normalized_packet_loss <= 1
+        # assert normalized_packet_loss >= 0 and \
+        #     normalized_packet_loss <= 1
         # Calculate the reward
         reward = 2-1 * (alpha * normalized_network_power +
-                        beta * normalized_network_delay +
-                        delta * normalized_packet_loss)
+                        beta * normalized_network_delay -
+                        gamma * normalized_network_throughput)
         # Lets attach the real network performance metrics
         # when the network runs in Cooja
         if self.__run_in_cooja:
@@ -201,13 +208,15 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
             "timestamp": sample_time,
             "alpha": alpha,
             "beta": beta,
-            "gamma": delta,
+            "gamma": gamma,
+            "throughput": network_throughput_avg,
+            "throughput_normalized": normalized_network_throughput,
             'power': network_power,
             'power_normalized': normalized_network_power,
             'delay': network_delay,
             'delay_normalized': normalized_network_delay,
-            'packet_loss': packet_loss,
-            'packet_loss_normalized': normalized_packet_loss,
+            # 'packet_loss': packet_loss,
+            # 'packet_loss_normalized': normalized_packet_loss,
             'current_sf_len': self.__network.tsch_slotframe_size,
             'last_ts_in_schedule': self.__network.tsch_last_ts(),
             'cooja_power': cooja_network_power,
@@ -326,7 +335,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
             # print(f"Depth: {depth}")
             # Lets loop through the nodes in the path
             for node in paths[depth]:
-                print(f"Calculating throughput for node {node.id}")
+                # print(f"Calculating throughput for node {node.id}")
                 throughput_obj = Throughput(
                     data_pkts_per_second=node_data_pkts_per_second,
                     na_pkts_per_second=node_na_pkts_per_second)
@@ -371,42 +380,33 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                 # Put throughput object in the throughput dictionary
                 throughput[node.id] = throughput_obj
                 # Print the throughput object
-                print(throughput[node.id])
-        return throughput
+                # print(throughput[node.id])
+        # Calculate the average throughput
+        throughput_avg = sum(
+            [throughput[node.id].overall_pkts_throughput() for node in self.__network.nodes.values() if node.id > 1]) / len(throughput)
+        return throughput, throughput_avg
 
     def __get_network_power(self, network_throughput: dict):
+        # Sample period
+        sample_period = 150
         # Get the power for each node
         power = {}
-        # Get children of the whole network
-        children = self.__network.nodes_children()
-        # Number of data packets per second
-        node_data_pkts_per_second = 1 / (self.__network.data_period+0.6)
-        # Number of NA packets per second
-        node_na_pkts_per_second = 1 / (self.__network.na_period+0.7)
-        # Number of packets per second
-        node_traffic_pkts_per_second = node_data_pkts_per_second + \
-            node_na_pkts_per_second
-        # Number of data packets in 2.5 minutes
-        node_data_pkts = node_data_pkts_per_second * 150
-        # Number of NA packets in 2.5 minutes
-        node_na_pkts = node_na_pkts_per_second * 150
-        # Number of packets in 2.5 minutes
-        node_traffic_pkts = node_data_pkts + node_na_pkts
-        print(f"Number of data packets in 2.5 minutes: {node_data_pkts}")
-        print(f"Number of NA packets in 2.5 minutes: {node_na_pkts}")
-        print(f"Number of packets in 2.5 minutes: {node_traffic_pkts}")
         for node in self.__network.nodes.values():
-            if node.id >= 1:
+            if node.id > 1:
                 power_comsumption = self.power_consumption_calc(
-                    node=node, network_throughput=network_throughput)
-        return 0
+                    node=node, network_throughput=network_throughput, sample_period=sample_period)
+                power[node.id] = power_comsumption
+        # Calculate the average power
+        power_avg = sum(power.values()) / len(power)
+        # print(f"Network average power: {power_avg}")
+        return power_avg
 
-    def power_consumption_calc(self, node: Node, network_throughput: dict):
-        num_rx_slots = node.tsch_get_num_rx()
-        num_tx_slots = node.tsch_get_num_tx()
-        print(f"Calculating power for node {node.id}")
-        print(f"Number of Rx slots: {num_rx_slots}")
-        print(f"Number of Tx slots: {num_tx_slots}")
+    def power_consumption_calc(self, node: Node, network_throughput: dict, sample_period: int = 150):
+        # num_rx_slots = node.tsch_get_num_rx()
+        # num_tx_slots = node.tsch_get_num_tx()
+        # print(f"Calculating power for node {node.id}")
+        # print(f"Number of Rx slots: {num_rx_slots}")
+        # print(f"Number of Tx slots: {num_tx_slots}")
         power_offset = 8040  # uW
         fra_na = 0
         fra_data = 0
@@ -422,17 +422,19 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         energy_listen = 110  # uJ
         # Calculate fra_na -  How many NA packets were transmitted
         # in the last 2.5 minutes
-        fra_na = network_throughput[node.id].overall_na_pkts_throughput() * 150
-        print(f'Node {node.id} transmitted {fra_na} NA packets')
+        fra_na = network_throughput[node.id].overall_na_pkts_throughput(
+        ) * sample_period
+        # print(f'Node {node.id} transmitted {fra_na} NA packets')
         # Calculate fra_data -  How many data packets were transmitted
         # in the last 2.5 minutes
         fra_data = network_throughput[node.id].overall_data_pkts_throughput(
-        ) * 150
-        print(f'Node {node.id} transmitted {fra_data} data packets')
-        print(f'Node {node.id} transmitted {fra_data+fra_na} packets')
+        ) * sample_period
+        # print(f'Node {node.id} transmitted {fra_data} data packets')
+        # print(f'Node {node.id} transmitted {fra_data+fra_na} packets')
         # Tx
-        power_tx_na = fra_na * (energy_tx_na + energy_tx_rx_ack)/150
-        power_tx_data = fra_data * (energy_tx_data + energy_tx_rx_ack)/150
+        power_tx_na = fra_na * (energy_tx_na + energy_tx_rx_ack)/sample_period
+        power_tx_data = fra_data * \
+            (energy_tx_data + energy_tx_rx_ack)/sample_period
         power_tx = power_tx_na + power_tx_data
         # Count na packets transmitted by children
         num_na_pkt_tx_children = 0
@@ -442,49 +444,50 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         for child in network_throughput[node.id].rx_data_throughput:
             # How many data packets did the child transmit
             child_data_pkts = network_throughput[child].overall_data_pkts_throughput(
-            ) * 150
-            print(
-                f'Node {node.id} received {child_data_pkts} data packets from child {child}')
+            ) * sample_period
+            # print(
+            #     f'Node {node.id} received {child_data_pkts} data packets from child {child}')
             # How many NA packets did the child transmit
             child_na_pkts = network_throughput[child].overall_na_pkts_throughput(
-            ) * 150
-            print(
-                f'Node {node.id} received {child_na_pkts} NA packets from child {child}')
+            ) * sample_period
+            # print(
+            #     f'Node {node.id} received {child_na_pkts} NA packets from child {child}')
             # Total number of packets received from the child
             child_pkts = child_data_pkts + child_na_pkts
-            print(
-                f'Node {node.id} received {child_pkts} packets from child {child}')
+            # print(
+            #     f'Node {node.id} received {child_pkts} packets from child {child}')
             # What is the capacity of the child in terms of data packets
             child_data_pkts_capacity = network_throughput[
-                node.id].max_rx_throughput_capacity_per_child[child] * 150
-            print(
-                f'Node {node.id} can receive {child_data_pkts_capacity} data packets from child {child}')
+                node.id].max_rx_throughput_capacity_per_child[child] * sample_period
+            # print(
+            #     f'Node {node.id} can receive {child_data_pkts_capacity} data packets from child {child}')
             # How many times the node was idle listening for the child
             idle_listening = child_data_pkts_capacity - child_pkts
-            print(f'Node {node.id} was idle listening {idle_listening} times')
-            idle_listening = idle_listening / 150
-            print(
-                f'Node {node.id} was idle listening {idle_listening} per second')
+            # print(f'Node {node.id} was idle listening {idle_listening} times')
+            idle_listening = idle_listening / sample_period
+            # print(
+            #     f'Node {node.id} was idle listening {idle_listening} per second')
             flisten += idle_listening
             # Update the number of NA packets transmitted by children
             num_na_pkt_tx_children += child_na_pkts
             # Update the number of data packets transmitted by children
             num_data_pkt_tx_children += child_data_pkts
-        print(f'Node {node.id} received {num_na_pkt_tx_children} NA packets')
-        print(f'Node {node.id} received {num_data_pkt_tx_children} data packets')
+        # print(f'Node {node.id} received {num_na_pkt_tx_children} NA packets')
+        # print(f'Node {node.id} received {num_data_pkt_tx_children} data packets')
         # Rx
         power_rx_na = num_na_pkt_tx_children * \
-            (energy_rx_na + energy_rx_tx_ack)/150
+            (energy_rx_na + energy_rx_tx_ack)/sample_period
         power_rx_data = num_data_pkt_tx_children * \
-            (energy_rx_data + energy_rx_tx_ack)/150
+            (energy_rx_data + energy_rx_tx_ack)/sample_period
         power_rx = power_rx_na + power_rx_data + flisten * energy_listen
         # Total power
         power = power_offset + power_tx + power_rx
-        print(
-            f"Power consumption for node {node.id} when transmitting {fra_data+fra_na} packets: {power_tx}")
-        print(
-            f"Power consumption for node {node.id} when receiving {num_na_pkt_tx_children+num_data_pkt_tx_children} packets: {power_rx}")
-        print(f"Power consumption for node {node.id}: {power}")
+        # print(
+        #     f"Power consumption for node {node.id} when transmitting {fra_data+fra_na} packets: {power_tx}")
+        # print(
+        #     f"Power consumption for node {node.id} when receiving {num_na_pkt_tx_children+num_data_pkt_tx_children} packets: {power_rx}")
+        # print(f"Power consumption for node {node.id}: {power}")
+        return power
 
     def __get_network_packet_loss(self):
         # Get the packet loss for each node
