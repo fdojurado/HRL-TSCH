@@ -259,8 +259,8 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                 queueing_delay[node.id] = node_queueing_delay
                 # print(
                 #     f"Queueing delay for node {node.id}: {queueing_delay[node.id]}")
-        print(f"Traffic load: {nodes_traffic_load}")
-        print(f"Total queueing delay: {queueing_delay}")
+        # print(f"Traffic load: {nodes_traffic_load}")
+        # print(f"Total queueing delay: {queueing_delay}")
         # Get the delay for each node
         delay = {}
         for node in self.__network.nodes.values():
@@ -277,7 +277,7 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                 # print("intermediate delay is ", intermediate_delay)
                 delay[node.id] = intermediate_delay
                 # print(f"Delay for node {node.id}: {delay[node.id]}")
-        print(f"All delays: {delay}")
+        # print(f"All delays: {delay}")
         # Average the delay
         delay_avg = sum(delay.values()) / len(delay)
         # print(f"Total delay: {delay_sum}")
@@ -551,10 +551,10 @@ def cooja_get_network_delay(network):
             # node.delay_print()
             delay[node.id] = node.delay_get_average_worst_case(num_samples=20)
     # Print average delay
-    print(f"Cooja delay samples: {delay}")
+    # print(f"Cooja delay samples: {delay}")
     # Calculate the average delay
     delay_avg = sum(delay.values()) / len(delay)
-    print(f"Total delay avg: {delay_avg}")
+    # print(f"Total delay avg: {delay_avg}")
     return delay_avg
 
 
@@ -564,7 +564,7 @@ def cooja_get_network_power(network):
     for node in network.nodes.values():
         if node.id > 1:
             power[node.id] = node.energy_get_last()
-            print(f"Cooja power for node {node.id}: {power[node.id]}")
+            # print(f"Cooja power for node {node.id}: {power[node.id]}")
     # Print the power
     # print(f"Cooja power samples: {power}")
     # Calculate the average power
