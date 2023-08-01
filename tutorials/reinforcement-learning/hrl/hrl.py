@@ -171,8 +171,8 @@ def evaluation(env, model_path, controller):
     # info['cooja_packet_loss'], reward, done
     column_names = ['alpha', 'beta', 'gamma',
                     'action', 'power', 'cooja_power', 'delay',
-                    'cooja_delay', 'packet_loss',
-                    'cooja_packet_loss', 'reward',
+                    'cooja_delay', 'throughput',
+                    'reward',
                     'done']
     df = pd.DataFrame(columns=column_names)
     # Test the trained agent
@@ -192,7 +192,7 @@ def evaluation(env, model_path, controller):
         results = [info['alpha'], info['beta'], info['gamma'],
                    'reset', info['power'], info['cooja_power'],
                    info['delay'], info['cooja_delay'],
-                   info['packet_loss'], info['cooja_packet_loss'],
+                   info['throughput'],
                    0, False]
         results_df = pd.DataFrame([results], columns=column_names)
         df = pd.concat([df, results_df], ignore_index=True)
@@ -211,7 +211,7 @@ def evaluation(env, model_path, controller):
             results = [info['alpha'], info['beta'], info['gamma'],
                        action, info['power'], info['cooja_power'],
                        info['delay'], info['cooja_delay'],
-                       info['packet_loss'], info['cooja_packet_loss'],
+                       info['throughput'],
                        reward, done]
             results_df = pd.DataFrame([results], columns=column_names)
             df = pd.concat([df, results_df], ignore_index=True)

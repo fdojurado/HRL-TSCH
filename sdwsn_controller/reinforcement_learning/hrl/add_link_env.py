@@ -55,8 +55,7 @@ class AddLinkEnv(gym.Env):
         # Min node id in the nodes list
         self.min_node_id = min(self.nodes)
         # print(
-        #     f'Nodes prime assignments: {self.nodes_prime_assignments} \
-        #         min: {self.nodes_min} max: {self.nodes_max}')
+        #     f'min node id: {self.min_node_id}, max node id: {self.max_node_id}')
         # Define action and observation space
         self.link = None
         self.actions_dict = {}
@@ -71,7 +70,7 @@ class AddLinkEnv(gym.Env):
         # self.actions_dict[count] = Slot(2, 0, 0)
         # Print all possible actions
         # for key, value in self.actions_dict.items():
-        #     print(f'{key}, -> {value.action}, {value.ch}, {value.ts}')
+        #     print(f'{key}, -> {value.ch}, {value.ts}')
         # These are the total of combinations of links, ch, ts
         n_actions = len(self.actions_dict)
         self.action_space = spaces.Discrete(n_actions)
@@ -163,6 +162,7 @@ class AddLinkEnv(gym.Env):
         obs = np.append(obs, metrics['power_normalized'])
         obs = np.append(obs, metrics['delay_normalized'])
         obs = np.append(obs, metrics['throughput_normalized'])
+        # print(f"obs: {obs}")
         return obs, metrics['reward'], metrics
 
     def stop(self):
@@ -183,10 +183,11 @@ class AddLinkEnv(gym.Env):
         super().reset(seed=seed)
         # print("resetting environment")
         # Select the routing protocol to run
-        select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
+        # select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
         # print(f"selected routing protocol: {select_routing_protocol}")
         # Set the routing protocol
-        routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
+        # routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
+        routing_protocol_class = common.ROUTING_PROTOCOLS["ShortestPath"]
         # Reset the state of the environment to an initial state
         self.controller.router = routing_protocol_class(self.network)
         if not self.env_running:
@@ -202,8 +203,11 @@ class AddLinkEnv(gym.Env):
                 G.edges)
         # Run the ShortestPath algorithm with the current links
         self.paths = self.controller.compute_routes(G)
+        # print(f"paths: {self.paths}")
         # Select a link to add from the routes links in the network
+        # print(f"routes links: {self.network.routes_links()}")
         self.link = random.choice(self.network.routes_links())
+        # print(f"link to add: {self.link}")
         if self.link not in self.link_prime_assignments:
             # print(f"link {self.link} not in link_prime_assignments")
             self.link_aux = (self.link[1], self.link[0])
@@ -219,10 +223,11 @@ class AddLinkEnv(gym.Env):
         # We now set the TSCH schedules for the current routing
         # Randomly select the number of links to add
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, link=self.link, num_links=3)
+            self.paths, self.max_sf, link=self.link, num_links=1)
         # self.network.tsch_print()
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)
+        # print(f"user requirements: {self.controller.user_requirements}")
         obs, _, info = self.get_obs()
         return obs, info
 

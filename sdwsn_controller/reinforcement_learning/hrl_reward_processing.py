@@ -154,9 +154,11 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         # Get the network throughput
         network_throughput, network_throughput_avg = self.__get_network_throughput()
         # print(f"Network throughput: {network_throughput}")
+        # print(f"Network throughput avg: {network_throughput_avg}")
         # Normalize the network throughput
         normalized_network_throughput = network_throughput_avg / 20
-        # print(f"Normalized network throughput: {normalized_network_throughput}")
+        # print(
+        #     f"Normalized network throughput: {normalized_network_throughput}")
         # Assert that the normalized network throughput is between 0 and 1
         assert normalized_network_throughput >= 0 and \
             normalized_network_throughput <= 1
@@ -189,8 +191,9 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         #     normalized_packet_loss <= 1
         # Calculate the reward
         reward = 2-1 * (alpha * normalized_network_power +
-                        beta * normalized_network_delay -
-                        gamma * normalized_network_throughput)
+                        beta * normalized_network_delay +
+                        gamma * (1 - normalized_network_throughput))
+        # print(f"Reward: {reward}")
         # Lets attach the real network performance metrics
         # when the network runs in Cooja
         if self.__run_in_cooja:
