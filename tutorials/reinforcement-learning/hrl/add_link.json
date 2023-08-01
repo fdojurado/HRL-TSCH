@@ -3,7 +3,7 @@
     "controller_type": "native controller",
     "network": {
         "name": "Cooja",
-        "processing_window": 150
+        "processing_window": 1000
     },
     "sink_comm": {
         "name": "socket",
@@ -22,7 +22,7 @@
     "contiki": {
         "script_folder": "examples/elise",
         "source": "/Users/fernando/contiki-ng",
-        "simulation_script": "cooja-elise-min.csc",
+        "simulation_script": "cooja-elise.csc",
         "port": 60001
     },
     "reinforcement_learning": {

@@ -49,7 +49,7 @@ class ShortestPath(Router):
 
             # Add edges between consecutive nodes in the path
             G_sp.add_edges_from(zip(path_g_sp[:-1], path_g_sp[1:]))
-        print(f"ShortestPath graph: {G_sp.edges}")
+        # print(f"ShortestPath graph: {G_sp.edges}")
         self.network.routing_graph = G_sp
         for node in list(G.nodes):
             if node > 1:
