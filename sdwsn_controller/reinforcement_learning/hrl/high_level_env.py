@@ -77,7 +77,7 @@ class HighLevelEnv(gym.Env):
         # Variable to control the environment initialization
         self.env_running = False
         # We need to define explicitly the number of sensor nodes
-        self.number_sensors = 4
+        self.number_sensors = 10
         self.controller = controller
         self.network = network
         # self.max_ts = max_ts
