@@ -291,7 +291,7 @@ class HighLevelEnv(gym.Env):
         # print(f"metrics: {metrics}")
         obs = np.append(obs, metrics['power_normalized'])
         obs = np.append(obs, metrics['delay_normalized'])
-        obs = np.append(obs, metrics['packet_loss_normalized'])
+        obs = np.append(obs, metrics['throughput_normalized'])
         return obs, metrics['reward'], metrics
 
     def stop(self):
