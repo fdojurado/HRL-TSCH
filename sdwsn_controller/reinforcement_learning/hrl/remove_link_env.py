@@ -179,10 +179,11 @@ class RemoveLinkEnv(gym.Env):
         super().reset(seed=seed)
         # print("resetting environment")
         # Select the routing protocol to run
-        select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
+        # select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
         # print(f"selected routing protocol: {select_routing_protocol}")
         # Set the routing protocol
-        routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
+        # routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
+        routing_protocol_class = common.ROUTING_PROTOCOLS['ShortestPath']
         # Reset the state of the environment to an initial state
         self.controller.router = routing_protocol_class(self.network)
         if not self.env_running:
@@ -225,7 +226,7 @@ class RemoveLinkEnv(gym.Env):
         # Set the initial SF size, this has to be greater that the # sensors
         # We now set the TSCH schedules for the current routing
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, link=self.link, num_links=7)
+            self.paths, self.max_sf, link=self.link, num_links=5)
         # We now set and save the user requirements
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)
