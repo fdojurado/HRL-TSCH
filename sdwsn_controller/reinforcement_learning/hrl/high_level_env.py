@@ -112,7 +112,8 @@ class HighLevelEnv(gym.Env):
         self.rm_link_env.stop()
         self.rm_link_model.set_env(self.rm_link_env)
         # Generate all possible pairs of positive integers a and b
-        pairs = [(2, 1), (3, 2), (3, 1), (4, 3)]
+        pairs = [(2, 1), (3, 1), (4, 1), (5, 3), (6, 3),
+                 (7, 3), (8, 6), (9, 6), (10, 6)]
         print(f"pairs: {pairs}")
         # Generate all possible actions
         counter = 0
@@ -303,10 +304,11 @@ class HighLevelEnv(gym.Env):
         self.prev_obs = None
         # print("resetting environment")
         # Select the routing protocol to run
-        select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
+        # select_routing_protocol = random.choice(list(common.ROUTING_PROTOCOLS))
         # print(f"selected routing protocol: {select_routing_protocol}")
         # Set the routing protocol
-        routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
+        # routing_protocol_class = common.ROUTING_PROTOCOLS[select_routing_protocol]
+        routing_protocol_class = common.ROUTING_PROTOCOLS["ShortestPath"]
         # Reset the state of the environment to an initial state
         self.controller.router = routing_protocol_class(self.network)
         if not self.env_running:
@@ -338,7 +340,7 @@ class HighLevelEnv(gym.Env):
         self.controller.user_requirements = user_req
         # We now set the TSCH schedules for the current routing
         if user_req == common.user_requirements.ENERGY:
-            num_links = random.randint(5, 7)
+            num_links = random.randint(1, 5)
         else:
             # Randomly select the number of links to add
             num_links = 0

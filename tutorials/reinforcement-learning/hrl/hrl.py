@@ -119,14 +119,14 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
         if type_of_env == 'high_level':
             model = DQN("MlpPolicy",
                         env,
-                        learning_rate=0.003,
+                        learning_rate=0.001,
                         exploration_fraction=0.7,
                         # Replay buffer size (default: 1000000)
                         target_update_interval=100,
                         # Discount factor (default: 0.99)
-                        gamma=0.95,
-                        train_freq=4,
-                        batch_size=256,
+                        gamma=0.8,
+                        # train_freq=4,
+                        batch_size=512,
                         learning_starts=5000,
                         tensorboard_log=tensorlog,
                         verbose=1)
