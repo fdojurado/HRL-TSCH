@@ -191,8 +191,8 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
         #     normalized_packet_loss <= 1
         # Calculate the reward
         reward = 2-1 * (alpha * normalized_network_power +
-                        beta * normalized_network_delay +
-                        gamma * (1 - normalized_network_throughput))
+                        beta * normalized_network_delay -
+                        gamma * normalized_network_throughput)
         # print(f"Reward: {reward}")
         # Lets attach the real network performance metrics
         # when the network runs in Cooja
