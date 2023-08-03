@@ -204,7 +204,16 @@ def evaluation(env, model_path, controller):
         # Get last observations non normalized
         while (not done):
             action, _ = model.predict(obs, deterministic=True)
-            print("Action:", action)
+            # print what type is the action variable
+            # print(f"Action: {action}")
+            # Get action dictionary from the action space
+            action_type = "add" if env.actions_dict[int(
+                action)].action == 0 else "remove"
+            action_src = env.actions_dict[int(action)].src
+            action_dst = env.actions_dict[int(action)].dst
+            # print
+            print(
+                f"Action number: {action}, action type: {action_type}, src: {action_src}, dst: {action_dst}")
             obs, reward, done_action, truncated, info = env.step(int(action))
             done = True if done_action or truncated else False
             # Concatenate the results to the pandas dataframe
