@@ -85,6 +85,15 @@ class RandomScheduler(TSCHScheduler):
                         self.add_random_link(
                             tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
 
+        # Add redundant links for a specific link
+        if link is not None:
+            tx_node = self.network.nodes_add(link[0])
+            rx_node = self.network.nodes_add(link[1])
+            if nums_links > 1:
+                for _ in range(nums_links-1):
+                    self.add_random_link(
+                        tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
+
         # Schedule all the redundant links
         links_added = []
         for _, p in path.items():
@@ -98,6 +107,8 @@ class RandomScheduler(TSCHScheduler):
                         tx_node = self.network.nodes_add(p[i])
                         # Rx node
                         rx_node = self.network.nodes_add(p[i+1])
+                        if link == (tx_node.id, rx_node.id):
+                            continue
                         # logger.info(f'link {tx_node.id}-{rx_node.id}')
                         # if link is not None:
                         #     if link == (tx_node.id, rx_node.id):
@@ -134,5 +145,5 @@ class RandomScheduler(TSCHScheduler):
                                 src=tx_node, dst=rx_node, max_sf=current_sf_size)
                             cell_avail = self.network.tsch_timeslot_available_network_array()
                             ts_avail = ts_avail & cell_avail
-                                # cell_avail = self.network.tsch_timeslot_available_network()
+                            # cell_avail = self.network.tsch_timeslot_available_network()
         # self.network.tsch_print()

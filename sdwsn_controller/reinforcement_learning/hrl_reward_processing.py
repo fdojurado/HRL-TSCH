@@ -360,6 +360,8 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
             node_na_pkts_per_second
         # Organized the routing paths by depth
         paths = self.__network.routes_get_paths_by_depth()
+        # Get the maximum Tx throughput for the node
+        throughput_max_tx = self.__network.tsch_throughput_max_tx_pkts()
         # Lets loop through the paths from decreasing depth
         for depth in sorted(paths.keys(), reverse=True):
             # print(f"Depth: {depth}")
@@ -374,8 +376,6 @@ class HierarchicalRLRewardProcessing(RewardProcessing):
                     node_data_pkts_per_second
                 throughput_obj.na_pkts_throughput = \
                     node_na_pkts_per_second
-                # Get the maximum Tx throughput for the node
-                throughput_max_tx = self.__network.tsch_throughput_max_tx_pkts()
                 throughput_obj.max_tx_throughput_capacity = \
                     throughput_max_tx[node.id]
                 # Get the maximum Rx throughput capacity per child

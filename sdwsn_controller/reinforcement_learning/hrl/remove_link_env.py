@@ -227,7 +227,7 @@ class RemoveLinkEnv(gym.Env):
         # We now set the TSCH schedules for the current routing
         num_links = random.randint(3, 6)
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, num_links=num_links)
+            self.paths, self.max_sf, link=self.link, num_links=num_links)
         # We now set and save the user requirements
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)
