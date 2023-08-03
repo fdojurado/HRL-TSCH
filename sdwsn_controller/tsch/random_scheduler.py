@@ -14,10 +14,12 @@
 
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
+from sdwsn_controller.reinforcement_learning.hrl import common
 from sdwsn_controller.tsch.scheduler import TSCHScheduler
 import random
 from sdwsn_controller.tsch.schedule import cell_type
 import logging
+import numpy as np
 
 logger = logging.getLogger(f'main.{__name__}')
 
@@ -102,11 +104,20 @@ class RandomScheduler(TSCHScheduler):
                                     rand_number = random.uniform(0, 1)
                         else:
                             rand_number = random.uniform(0, 1)
+                            # Are there any timeslots left?
+                            ts_avail = common.get_timeslots_available(
+                                src=tx_node, dst=rx_node, max_sf=current_sf_size)
+                            ts_left = np.any(ts_avail)
                             while (rand_number < 0.5 and
-                                   redundant_link < nums_links):
+                                   redundant_link < nums_links and
+                                   ts_left):
+
                                 # print("adding a redundant link")
                                 redundant_link += 1
                                 self.add_random_link(
                                     tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
                                 rand_number = random.uniform(0, 1)
+                                ts_avail = common.get_timeslots_available(
+                                    src=tx_node, dst=rx_node, max_sf=current_sf_size)
+                                ts_left = np.any(ts_avail)
         # self.network.tsch_print()
