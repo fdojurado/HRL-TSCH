@@ -222,8 +222,9 @@ class AddLinkEnv(gym.Env):
                 self.link_prime_min)
         # We now set the TSCH schedules for the current routing
         # Randomly select the number of links to add
+        num_links = random.randint(0, 3)
         self.controller.compute_tsch_schedule(
-            self.paths, self.max_sf, link=self.link, num_links=1)
+            self.paths, self.max_sf, num_links=num_links)
         # self.network.tsch_print()
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)

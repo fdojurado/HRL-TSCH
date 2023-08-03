@@ -99,40 +99,40 @@ class RandomScheduler(TSCHScheduler):
                         # Rx node
                         rx_node = self.network.nodes_add(p[i+1])
                         # logger.info(f'link {tx_node.id}-{rx_node.id}')
-                        if link is not None:
-                            if link == (tx_node.id, rx_node.id):
-                                if nums_links > 1:
-                                    for _ in range(nums_links-1):
-                                        self.add_random_link(
-                                            tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
-                            else:
-                                rand_number = random.uniform(0, 1)
-                                while (rand_number < 0.8 and
-                                       redundant_link < nums_links-1):
-                                    # print("adding a redundant link")
-                                    redundant_link += 1
-                                    self.add_random_link(
-                                        tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
-                                    rand_number = random.uniform(0, 1)
-                        else:
+                        # if link is not None:
+                        #     if link == (tx_node.id, rx_node.id):
+                        #         if nums_links > 1:
+                        #             for _ in range(nums_links-1):
+                        #                 self.add_random_link(
+                        #                     tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
+                        #     else:
+                        #         rand_number = random.uniform(0, 1)
+                        #         while (rand_number < 0.8 and
+                        #                redundant_link < nums_links-1):
+                        #             # print("adding a redundant link")
+                        #             redundant_link += 1
+                        #             self.add_random_link(
+                        #                 tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
+                        #             rand_number = random.uniform(0, 1)
+                        # else:
+                        rand_number = random.uniform(0, 1)
+                        # Are there any timeslots left?
+                        ts_avail = common.get_timeslots_available(
+                            src=tx_node, dst=rx_node, max_sf=current_sf_size)
+                        # Are there any cell free in the network
+                        cell_avail = self.network.tsch_timeslot_available_network_array()
+                        # logically AND both conditions
+                        ts_avail = ts_avail & cell_avail
+                        while (rand_number < 0.8 and
+                                redundant_link < nums_links and
+                                np.any(ts_avail)):
+                            redundant_link += 1
+                            self.add_random_link(
+                                tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
                             rand_number = random.uniform(0, 1)
-                            # Are there any timeslots left?
                             ts_avail = common.get_timeslots_available(
                                 src=tx_node, dst=rx_node, max_sf=current_sf_size)
-                            # Are there any cell free in the network
                             cell_avail = self.network.tsch_timeslot_available_network_array()
-                            # logically AND both conditions
                             ts_avail = ts_avail & cell_avail
-                            while (rand_number < 0.8 and
-                                   redundant_link < nums_links and
-                                   np.any(ts_avail)):
-                                redundant_link += 1
-                                self.add_random_link(
-                                    tx_node=tx_node, rx_node=rx_node, current_sf_size=current_sf_size)
-                                rand_number = random.uniform(0, 1)
-                                ts_avail = common.get_timeslots_available(
-                                    src=tx_node, dst=rx_node, max_sf=current_sf_size)
-                                cell_avail = self.network.tsch_timeslot_available_network_array()
-                                ts_avail = ts_avail & cell_avail
                                 # cell_avail = self.network.tsch_timeslot_available_network()
         # self.network.tsch_print()
