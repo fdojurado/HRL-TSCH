@@ -340,7 +340,7 @@ class HighLevelEnv(gym.Env):
         self.controller.user_requirements = user_req
         # We now set the TSCH schedules for the current routing
         if user_req == common.user_requirements.ENERGY:
-            num_links = random.randint(1, 5)
+            num_links = random.randint(1, 7)
         else:
             # Randomly select the number of links to add
             num_links = 0
