@@ -36,7 +36,7 @@ class ContentionFreeScheduler(TSCHScheduler):
     def name(self):
         return self.__name
 
-    def run(self, path, current_sf_size):
+    def run(self, path, current_sf_size, **kwargs):
         logger.debug(
             f"running contention free scheduler for sf size {current_sf_size}")
         self.network.tsch_clear()
