@@ -417,6 +417,29 @@ class Network:
                 timeslot_free[sch.ts] = False
         return any(timeslot_free)
 
+    # Return an boolean array with timeslot as index that
+    # shows true if there is a free channel in the timeslot
+    def tsch_timeslot_available_network_array(self) -> np.ndarray:
+        # Max number of channels
+        channels = self.tsch_max_ch
+        # Create a dictionary with the timeslots as keys for each channel
+        timeslots = {}
+        for ch in range(channels):
+            timeslots[ch] = [True] * self.tsch_max_sf
+        # Iterate over all nodes
+        for node in self.nodes.values():
+            # Iterate over all schedules
+            for sch in node.tsch_get().values():
+                # Set the timeslot to false
+                timeslots[sch.ch][sch.ts] = False
+        # Create an numpy array with the timeslots
+        timeslots_array = np.array([False] * self.tsch_max_sf)
+        # Logical OR over all channels
+        for ts in range(self.tsch_max_sf):
+            for ch in range(channels):
+                timeslots_array[ts] = timeslots_array[ts] or timeslots[ch][ts]
+        return timeslots_array
+
     def tsch_last_ts(self) -> int:
         last_ts = 0
         for node in self.nodes.values():
@@ -487,6 +510,47 @@ class Network:
 
         logger.info(f"TSCH schedules table grid\n{common.log_table(table)}")
 
+    # Print the TSCH schedule with swapped rows and columns
+    def tsch_print_swapped(self):
+        # Get the last active timeslot and channel
+        max_columns = self.tsch_last_ts()
+        max_rows = self.tsch_last_ch()
+        # Create a pandas dataframe
+        df = pd.DataFrame(index=range(max_columns+1),
+                          columns=range(max_rows+1), dtype=str)
+        df.fillna('', inplace=True)
+
+        for node in self.nodes.values():
+            for sch in node.tsch_get().values():
+                if sch.schedule_type == 1:
+                    dst_id = sch.dst_id
+                    dst = self.nodes_get(dst_id).sid
+                    df.iloc[sch.ts, sch.ch] += f"({node.sid}-{dst})"
+        df.fillna('-', inplace=True)
+
+        table = Table(
+            title=f"TSCH network schedules (Row -> Timeoffsets, Columns -> \
+                Channels) - Current SF size: {self.tsch_slotframe_size}",
+            show_lines=True)
+
+        show_index = True
+
+        index_name = ''
+
+        if show_index:
+            index_name = str(index_name) if index_name else ""
+            table.add_column(index_name)
+
+        for column in df.columns:
+            table.add_column(str(column), justify="center")
+
+        for index, value_list in enumerate(df.values.tolist()):
+            row: List[str] = [str(index)] if show_index else []
+            row += [str(x) for x in value_list]
+            table.add_row(*row)
+
+        logger.info(f"TSCH schedules table grid\n{common.log_table(table)}")
+
     def tsch_throughput_max_tx_pkts(self) -> Dict[int, float]:
         """
         Calculate the maximum throughput, in pkts/sec, of each node in the
@@ -503,8 +567,8 @@ class Network:
             (self.tsch_slotframe_size*self.slot_duration*10**(-3))
         for node in self.nodes.values():
             if node.id == 1:
-                num_rx_slots = node.tsch_get_num_rx()
-                throughput[node.id] = (self.tsch_slotframe_size-num_rx_slots) * \
+                # num_rx_slots = node.tsch_get_num_rx()
+                throughput[node.id] = self.tsch_slotframe_size * \
                     slotframes_per_sec
             else:
                 num_tx_slots = node.tsch_get_num_tx()

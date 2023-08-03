@@ -104,6 +104,12 @@ class TSCHScheduleTable():
                 return False
         return True
 
+    def channel_free(self, ch: int) -> bool:
+        for schedule in self.tsch_schedules.values():
+            if schedule.ch == ch:
+                return False
+        return True
+
     def add_tsch_schedule(self, schedule_type, ch, ts, dst=None) -> TSCHSchedule:
         if self.tsch_schedules.get((ch, ts)):
             return

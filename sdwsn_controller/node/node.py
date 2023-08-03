@@ -284,6 +284,9 @@ class Node():
     def tsch_timeslot_free(self, ts) -> bool:
         return self.tsch_schedules.timeslot_free(ts)
 
+    def tsch_channel_free(self, ch: int) -> bool:
+        return self.tsch_schedules.channel_free(ch)
+
     def tsch_timeslots_available(self, sf: int) -> np.ndarray:
         return self.tsch_schedules.timeslots_available(sf_size=sf)
 

@@ -131,7 +131,7 @@ def train(env, tensorlog, callback, monitor_log_dir, controller, type_of_env, mo
                         tensorboard_log=tensorlog,
                         verbose=1)
 
-            model.learn(total_timesteps=int(1e6),
+            model.learn(total_timesteps=int(1e5),
                         tb_log_name='training', callback=callback)
         # Let's save the model
         # path = "".join([monitor_log_dir, "dqn_link_2_1_sdwsn"])
