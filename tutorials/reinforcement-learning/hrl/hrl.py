@@ -37,6 +37,8 @@ import logging.config
 
 from stable_baselines3 import DQN, DQN
 from stable_baselines3.common.monitor import Monitor
+from sdwsn_controller.reinforcement_learning.hrl import common
+
 
 # TRAIN = 1
 # CONFIG_FILE = "hrl.json"
@@ -239,6 +241,51 @@ def evaluation(env, model_path, controller):
     # df.to_csv(output_folder+simulation_name+str(i)+'.csv')
     # run_analysis(simulation_name + str(i), output_folder)
 
+# Evaluate given a set of user requirements
+
+
+def evaluation_user_requirements(env, model_path, controller,
+                                 user_requirements: tuple):
+    model = DQN.load(model_path, env=env)
+    column_names = ['alpha', 'beta', 'gamma',
+                    'power', 'delay', 'throughput',
+                    'reward']
+    # Test the trained agent for a specific user requirements
+    episode_reward = 0
+    episodes = 100
+    for i in range(episodes):
+        obs, info = env.reset()
+        controller.user_requirements = user_requirements
+        done = False
+        while (not done):
+            action, _ = model.predict(obs, deterministic=True)
+            obs, reward, done_action, truncated, info = env.step(int(action))
+            done = True if done_action or truncated else False
+            if reward > episode_reward:
+                episode_reward = reward
+                # Save the current TSCH schedule in a numpy array
+                tsch_schedule = controller.network.tsch_schedule_df(row=False)
+                # Save the results in a pandas dataframe
+                results = [info['alpha'], info['beta'], info['gamma'],
+                           info['power'], info['delay'],
+                           info['throughput'], reward]
+                df = pd.DataFrame([results], columns=column_names)
+    # Print the reward value and the TSCH schedule which is stored in a numpy array
+    print(f"User requirements: {user_requirements}, reward: {episode_reward}")
+    # Print the pandas dataframe
+    print(df.to_string())
+    # Print TSCH schedule
+    controller.network.tsch_print(format_row=False, df=tsch_schedule)
+
+
+def evaluation_all_user_requirements(env, model_path, controller):
+    # Array of tuples that contains the user requirements
+    user_requirements = [(0.4, 0.4, 0.2), (0.2, 0.4, 0.4), (0.4, 0.2, 0.4)]
+    for user_requirement in user_requirements:
+        evaluation_user_requirements(env=env, model_path=model_path,
+                                     controller=controller,
+                                     user_requirements=user_requirement)
+
 
 def main(argparse):
     """
@@ -292,8 +339,8 @@ def main(argparse):
               controller=controller,
               type_of_env=argparse.env)
     else:
-        evaluation(env=train_env, model_path=argparse.model,
-                   controller=controller)
+        evaluation_all_user_requirements(env=train_env, model_path=argparse.model,
+                                         controller=controller)
     controller.stop()
     # Delete folders
     # try:

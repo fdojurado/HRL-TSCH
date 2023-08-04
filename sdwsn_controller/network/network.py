@@ -470,27 +470,24 @@ class Network:
                 num_rx_slots += node.tsch_get_num_rx()
         return num_rx_slots
 
-    def tsch_print(self):
-        # Get the last active timeslot and channel
-        max_columns = self.tsch_last_ts()
-        max_rows = self.tsch_last_ch()
-        # Create a pandas dataframe
-        df = pd.DataFrame(index=range(max_rows+1),
-                          columns=range(max_columns+1), dtype=str)
-        df.fillna('', inplace=True)
-        for node in self.nodes.values():
-            for sch in node.tsch_get().values():
-                if sch.schedule_type == 1:  # Tx?
-                    dst_id = sch.dst_id
-                    dst = self.nodes_get(dst_id).sid
-                    df.iloc[sch.ch, sch.ts] += f"({node.sid}-{dst})"
+    def tsch_print(self, format_row: bool = True, df: pd.DataFrame = None) -> None:
 
-        df.fillna('-', inplace=True)
-
-        table = Table(
-            title=f"TSCH network schedules (Row -> Channels, Columns -> \
-                Timeoffsets) - Current SF size: {self.tsch_slotframe_size}",
-            show_lines=True)
+        if format_row:
+            # Create a pandas dataframe
+            if df is None:
+                df = self.tsch_schedule_df()
+            table = Table(
+                title=f"TSCH network schedules (Row -> Channels, Columns -> \
+                    Timeoffsets) - Current SF size: {self.tsch_slotframe_size}",
+                show_lines=True)
+        else:
+            # Create a pandas dataframe
+            if df is None:
+                df = self.tsch_schedule_df(row=False)
+            table = Table(
+                title=f"TSCH network schedules (Row -> Timeoffsets, Columns -> \
+                Channels) - Current SF size: {self.tsch_slotframe_size}",
+                show_lines=True)
 
         show_index = True
 
@@ -510,46 +507,29 @@ class Network:
 
         logger.info(f"TSCH schedules table grid\n{common.log_table(table)}")
 
-    # Print the TSCH schedule with swapped rows and columns
-    def tsch_print_swapped(self):
+    def tsch_schedule_df(self, row: bool = True) -> pd.DataFrame:
         # Get the last active timeslot and channel
-        max_columns = self.tsch_last_ts()
-        max_rows = self.tsch_last_ch()
+        max_columns = self.tsch_max_sf-1
+        max_rows = self.tsch_max_ch-1
         # Create a pandas dataframe
-        df = pd.DataFrame(index=range(max_columns+1),
-                          columns=range(max_rows+1), dtype=str)
+        if row:
+            df = pd.DataFrame(index=range(max_rows+1),
+                              columns=range(max_columns+1), dtype=str)
+        else:
+            df = pd.DataFrame(index=range(max_columns+1),
+                              columns=range(max_rows+1), dtype=str)
         df.fillna('', inplace=True)
-
         for node in self.nodes.values():
             for sch in node.tsch_get().values():
                 if sch.schedule_type == 1:
                     dst_id = sch.dst_id
                     dst = self.nodes_get(dst_id).sid
-                    df.iloc[sch.ts, sch.ch] += f"({node.sid}-{dst})"
+                    if row:
+                        df.iloc[sch.ch, sch.ts] += f"({node.sid}-{dst})"
+                    else:
+                        df.iloc[sch.ts, sch.ch] += f"({node.sid}-{dst})"
         df.fillna('-', inplace=True)
-
-        table = Table(
-            title=f"TSCH network schedules (Row -> Timeoffsets, Columns -> \
-                Channels) - Current SF size: {self.tsch_slotframe_size}",
-            show_lines=True)
-
-        show_index = True
-
-        index_name = ''
-
-        if show_index:
-            index_name = str(index_name) if index_name else ""
-            table.add_column(index_name)
-
-        for column in df.columns:
-            table.add_column(str(column), justify="center")
-
-        for index, value_list in enumerate(df.values.tolist()):
-            row: List[str] = [str(index)] if show_index else []
-            row += [str(x) for x in value_list]
-            table.add_row(*row)
-
-        logger.info(f"TSCH schedules table grid\n{common.log_table(table)}")
+        return df
 
     def tsch_throughput_max_tx_pkts(self) -> Dict[int, float]:
         """
