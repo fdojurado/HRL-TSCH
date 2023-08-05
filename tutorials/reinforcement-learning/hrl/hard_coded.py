@@ -246,6 +246,37 @@ def evaluation(env, model_path, controller):
     print(metrics)
     # Print statistics
     controller.network.nodes_stats_print()
+    print("----------------(0.4, 0.2, 0.4)--------------------")
+    controller.network.tsch_clear()
+    controller.network.tsch_slotframe_size = 17
+    add_link(src=6, dst=3, ch=1, ts=0, controller=controller)
+    add_link(src=2, dst=1, ch=0, ts=1, controller=controller)
+    add_link(src=9, dst=6, ch=1, ts=2, controller=controller)
+    add_link(src=3, dst=1, ch=1, ts=3, controller=controller)
+    add_link(src=4, dst=1, ch=1, ts=4, controller=controller)
+    add_link(src=2, dst=1, ch=0, ts=5, controller=controller)
+    add_link(src=6, dst=3, ch=1, ts=6, controller=controller)
+    add_link(src=7, dst=3, ch=0, ts=7, controller=controller)
+    add_link(src=5, dst=3, ch=1, ts=9, controller=controller)
+    add_link(src=4, dst=1, ch=1, ts=10, controller=controller)
+    add_link(src=3, dst=1, ch=0, ts=11, controller=controller)
+    add_link(src=8, dst=6, ch=1, ts=13, controller=controller)
+    add_link(src=4, dst=1, ch=0, ts=14, controller=controller)
+    add_link(src=4, dst=1, ch=0, ts=15, controller=controller)
+    add_link(src=10, dst=6, ch=0, ts=16, controller=controller)
+    controller.network.tsch_print()
+    # Send the entire routes
+    controller.send_routes()
+    controller.send_tsch_schedules()
+    controller.wait()
+    # We now save the observations with reward None
+    metrics = common.get_reward(controller=controller)
+    # Log the metrics using concat
+    # metrics_df = get_metrics_df(metrics, column_names)
+    # df = pd.concat([df, metrics_df], ignore_index=True)
+    print(metrics)
+    # Print statistics
+    controller.network.nodes_stats_print()
 
 
 def main():
