@@ -39,6 +39,8 @@ from stable_baselines3 import DQN, DQN
 from stable_baselines3.common.monitor import Monitor
 from sdwsn_controller.reinforcement_learning.hrl import common
 
+from typing import List
+
 
 # TRAIN = 1
 # CONFIG_FILE = "hrl.json"
@@ -276,6 +278,43 @@ def evaluation_user_requirements(env, model_path, controller,
     print(df.to_string())
     # Print TSCH schedule
     controller.network.tsch_print(format_row=False, df=tsch_schedule)
+    # Print the TSCH schedule in this format
+    # add_link(src=8, dst=6, ch=0, ts=0, controller=controller)
+    # loop through the TSCH schedule which is a pandas dataframe
+    # tsch_schedule data was added as df.iloc[sch.ch, sch.ts]
+    # Now I want to print the string in each iloc[sch.ch, sch.ts]
+    show_index = True
+    for index, value_list in enumerate(tsch_schedule.values.tolist()):
+        row: List[str] = [str(index)] if show_index else []
+        row += [str(x) for x in value_list]
+        # First element is the time slot
+        ts = row[0]
+        # row[1] and row[2] are channel 0 and 1
+        # if there is a string in the channel, then it is a link
+        if row[1] != '':
+            # The string is of the form "(src-dst)"
+            # We need to remove the parenthesis
+            link = row[1].replace('(', '').replace(')', '')
+            # Split the string by the dash
+            src, dst = link.split('-')
+            # src and dst are of the form x.x, we just keep the first number
+            src = src.split('.')[0]
+            dst = dst.split('.')[0]
+            # Print the link
+            print(
+                f"add_link(src={src}, dst={dst}, ch={0}, ts={ts}, controller=controller)")
+        if row[2] != '':
+            # The string is of the form "(src-dst)"
+            # We need to remove the parenthesis
+            link = row[2].replace('(', '').replace(')', '')
+            # Split the string by the dash
+            src, dst = link.split('-')
+            # src and dst are of the form x.x, we just keep the first number
+            src = src.split('.')[0]
+            dst = dst.split('.')[0]
+            # Print the link
+            print(
+                f"add_link(src={src}, dst={dst}, ch={1}, ts={ts}, controller=controller)")
 
 
 def evaluation_all_user_requirements(env, model_path, controller):
