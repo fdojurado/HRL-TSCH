@@ -135,6 +135,10 @@ class RemoveLinkEnv(gym.Env):
         if ((src.tsch_links_to_destination(dst.id) < 2)):
             done = True
         reward += obs_reward
+        if not self.network.tsch_network_schedule_check():
+            self.network.tsch_print(format_row=False)
+            print("RL: Error in the TSCH schedule")
+            return None
         return obs, reward, done, False, info
 
     def get_obs(self):
@@ -228,6 +232,10 @@ class RemoveLinkEnv(gym.Env):
         num_links = random.randint(3, 6)
         self.controller.compute_tsch_schedule(
             self.paths, self.max_sf, link=self.link, num_links=num_links)
+        if not self.network.tsch_network_schedule_check():
+            self.network.tsch_print(format_row=False)
+            print("RL reset: Error in the TSCH schedule")
+            return None
         # We now set and save the user requirements
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)

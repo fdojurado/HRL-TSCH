@@ -259,6 +259,10 @@ class HighLevelEnv(gym.Env):
         # done = action_done and action_reward == -1
         # We are done when we reach the maximum number of steps
         reward += obs_reward
+        if not self.network.tsch_network_schedule_check():
+            self.network.tsch_print(format_row=False)
+            print("HL: Error in the TSCH schedule")
+            return None
         # time.sleep(1)
         return new_obs, reward, False, False, info
 
@@ -346,6 +350,10 @@ class HighLevelEnv(gym.Env):
             num_links = 0
         self.controller.compute_tsch_schedule(
             self.paths, self.max_sf, num_links=num_links)
+        if not self.network.tsch_network_schedule_check():
+            self.network.tsch_print(format_row=False)
+            print("HL reset: Error in the TSCH schedule")
+            return None
         # If we are running the environment in Cooja, we need to send the
         # TSCH schedules
         if self.run_in_cooja:

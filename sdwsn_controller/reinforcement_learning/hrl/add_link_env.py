@@ -110,6 +110,11 @@ class AddLinkEnv(gym.Env):
                 reward -= 1
                 raise Exception("Slot is not free")
             reward += 1
+            # Check if the given ts and ch are available for the src and dst
+            if ((not src.tsch_timeslot_free(ts=ts)) or
+                    (not dst.tsch_timeslot_free(ts=ts))):
+                reward -= 1
+                raise Exception("Timeslot is not free")
             # We first add the Tx link at the given timeslot
             add_tx = src.tsch_add_link(
                 cell_type.UC_TX, ch=ch, ts=ts, dst=dst.id)
@@ -139,6 +144,10 @@ class AddLinkEnv(gym.Env):
             # print("No more available timeslots")
             done = True
         reward += obs_reward
+        if not self.network.tsch_network_schedule_check():
+            self.network.tsch_print(format_row=False)
+            print("AL: Error in the TSCH schedule")
+            return None
         return obs, reward, done, False, info
 
     def get_obs(self):
@@ -225,6 +234,10 @@ class AddLinkEnv(gym.Env):
         num_links = random.randint(0, 3)
         self.controller.compute_tsch_schedule(
             self.paths, self.max_sf, num_links=num_links)
+        if not self.network.tsch_network_schedule_check():
+            self.network.tsch_print(format_row=False)
+            print("AL reset: Error in the TSCH schedule")
+            return None
         # self.network.tsch_print()
         self.controller.user_requirements = random.choice(
             common.user_requirements.ALL)

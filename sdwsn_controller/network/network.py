@@ -636,6 +636,78 @@ class Network:
         for node in self.nodes.values():
             node.tsch_clear()
 
+    def tsch_network_schedule_check(self) -> bool:
+        """
+        Check if the network schedule is valid.
+
+        Returns:
+            bool: True if the network schedule is valid, False otherwise.
+        """
+        # Get the last active timeslot and channel
+        max_columns = self.tsch_max_sf
+        max_rows = self.tsch_max_ch
+        # Create an empty array
+        tsch_schedules_array = np.empty((max_rows, max_columns), dtype=object)
+        for i in range(max_rows):
+            for j in range(max_columns):
+                tsch_schedules_array[i, j] = []
+        for node in self.nodes.values():
+            for sch in node.tsch_get().values():
+                if sch.schedule_type == 1:
+                    dst_id = sch.dst_id
+                    tsch_schedules_array[sch.ch, sch.ts].append(
+                        (node.id, dst_id))
+        # Check if there is more than one Tx schedule in the same timeslot
+        # Also check that a Rx node cannot be a Tx and RXxnode in the same timeslot
+        # Also check that a Rx node cannot be listening to more than one Tx node in the same timeslot
+        for ts in range(max_columns):
+            for ch in range(max_rows):
+                if len(tsch_schedules_array[ch, ts]) > 1:
+                    print(
+                        f'More than one Tx schedule in the same timeslot {ts} and channel {ch}')
+                    # print nodes schedule
+                    for node in self.nodes.values():
+                        node.tsch_print()
+                    return False
+        # Check if that a node can only be either a Tx or Rx node in the same timeslot
+        # For example an invalid schedule is node 3 tx to node 4 at channel 0, and
+        # node 4 tx to node 5 at channel 1. This is invalid because node 4 is a Tx
+        # node in channel 0 and a Rx node in channel 1
+        for ts in range(max_columns):
+            tx_nodes = []
+            rx_nodes = []
+            for ch in range(max_rows):
+                if len(tsch_schedules_array[ch, ts]) > 0:
+                    tx_nodes.append(tsch_schedules_array[ch, ts][0][0])
+                    rx_nodes.append(tsch_schedules_array[ch, ts][0][1])
+            if len(tx_nodes) > 0 and len(rx_nodes) > 0:
+                if len(set(tx_nodes) & set(rx_nodes)) > 0:
+                    print(
+                        f'A node cannot be a Tx and Rx node in the same timeslot {ts}')
+                    for node in self.nodes.values():
+                        node.tsch_print()
+                    return False
+        # Check if a Rx node can only listen to one Tx node in the same timeslot
+        # For example an invalid schedule is node 3 tx to node 4 at channel 0, and
+        # node 4 is listening to node 5 at channel 1. This is invalid because node 4
+        # is listening to two Tx nodes in the same timeslot
+        for ts in range(max_columns):
+            rx_nodes = []
+            for ch in range(max_rows):
+                if len(tsch_schedules_array[ch, ts]) > 0:
+                    rx_nodes.append(tsch_schedules_array[ch, ts][0][1])
+            if len(rx_nodes) > 0:
+                # Check if a node repeats in the list
+                if len(rx_nodes) != len(set(rx_nodes)):
+                    print(f"rx_nodes: {rx_nodes}")
+                    print(f"Set rx_nodes: {set(rx_nodes)}")
+                    print(
+                        f'A Rx node cannot listen to more than one Tx node in the same timeslot {ts}')
+                    for node in self.nodes.values():
+                        node.tsch_print()
+                    return False
+        return True
+
     def tsch_network_schedules(self) -> np.ndarray:
         # Get the last active timeslot and channel
         max_columns = self.tsch_max_sf
