@@ -26,6 +26,8 @@ from sdwsn_controller.performance_metrics.pdr import PDRSamples
 from sdwsn_controller.routing.route import RoutingTable, Route
 from sdwsn_controller.statistics.stats import Stats
 
+from typing import Optional
+
 from sdwsn_controller.tsch.schedule import cell_type
 
 logger = logging.getLogger(f'main.{__name__}')
@@ -155,10 +157,13 @@ class Node():
 
     # ---------------------------------------------------------------------------
 
-    def delay_add(self, seq, delay):
+    def delay_add(self, seq, delay, time_at_tx: Optional[int] = None):
         delay = self.delay.add_sample(
-            seq=seq, delay=delay)
+            seq=seq, delay=delay, time_at_tx=time_at_tx)
         return delay
+
+    def delay_update_time_at_rx(self, seq, time_at_rx: int):
+        self.delay.update_time_at_rx(seq=seq, time_at_rx=time_at_rx)
 
     def delay_print(self):
         self.delay.print()

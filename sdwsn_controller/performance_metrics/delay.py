@@ -21,6 +21,8 @@ from rich.table import Table
 
 from sdwsn_controller.common import common
 
+from typing import Optional
+
 
 logger = logging.getLogger(f'main.{__name__}')
 
@@ -30,7 +32,9 @@ class Delay():
         self,
         # cycle_seq,
         seq,
-        delay
+        delay,
+        time_at_tx: Optional[int] = None,
+        time_at_rx: Optional[int] = None
     ) -> None:
         # assert isinstance(cycle_seq, int)
         assert isinstance(seq, int)
@@ -38,6 +42,8 @@ class Delay():
         # self.cycle_seq = cycle_seq
         self.seq = seq
         self.delay = delay
+        self.time_at_tx = time_at_tx
+        self.time_at_rx = time_at_rx
 
 
 class DelaySamples():
@@ -87,17 +93,31 @@ class DelaySamples():
             worst_cases = worst_cases[:num_samples]
         return sum(worst_cases) / len(worst_cases)
 
-    def add_sample(self, seq, delay) -> Delay:
-        if self.get_sample(seq):
+    def add_sample(self, seq, delay, time_at_tx: Optional[int] = None) -> Delay:
+        sample = self.get_sample(seq)
+        if sample:
+            if time_at_tx is not None:
+                sample.time_at_tx = time_at_tx
             return
         logger.debug(
             f'Node {self.node.id}: add delay {delay}, seq {seq}')
-        delay_sample = Delay(seq=seq, delay=delay)
+        delay_sample = Delay(seq=seq, delay=delay, time_at_tx=time_at_tx)
         self.samples.update({seq: delay_sample})
         # Fire callback
         if self.callback:
             self.callback(id=self.node.id, seq=seq, delay=delay)
         return delay_sample
+
+    def update_time_at_rx(self, seq, time_at_rx):
+        sample = self.get_sample(seq)
+        if sample:
+            sample.time_at_rx = time_at_rx
+            # Calculate the delay
+            delay = sample.time_at_rx - sample.time_at_tx
+            sample.delay = delay
+        else:
+            logger.warning(
+                f'Node {self.node.id}: delay sample not found, seq {seq}')
 
     def print(self):
         table = Table(
