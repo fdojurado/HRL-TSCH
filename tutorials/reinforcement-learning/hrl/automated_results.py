@@ -27,130 +27,6 @@ SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 CONFIG_FILE = os.path.normpath(
     os.path.join(SELF_PATH, "automated_results.json"))
 
-power_seq = 0
-start_collecting_samples = False
-start_sampling_time = 0
-start_throughput_time = 0
-throughput_period = 60e6  # 60 seconds
-sampling_period = 60e6 * 3  # 60 seconds
-
-
-def process_avg_power_consumption(time, node: Node, msg, controller):
-    global power_seq
-    # Split the message by '/'
-    msg = msg.split('/')
-    # Get the number which is before the first '/'
-    msg = msg[0]
-    # Split the message by ':'
-    msg = msg.split(':')
-    # Get the number which is after the first ':'
-    msg = msg[2]
-    # Convert the string to a number
-    power = int(msg)
-    # get the Node from the network
-    node.energy_add(power_seq, power)
-
-
-def process_line(time, node: Node, msg, controller):
-    global power_seq, start_collecting_samples, start_sampling_time, start_throughput_time
-    # if the message contains the word "SDN-POWER" then
-    # we process power consumption
-    if start_collecting_samples:
-        if "[INFO: SDN-POWER ] Power (uW)" in msg:
-            process_avg_power_consumption(time, node, msg, controller)
-        if "Period summary #" in msg:
-            # [INFO: SDN-POWER ] --- Period summary #1 (10 seconds)
-            # We just need the number after the '#' and before the '('
-            msg = msg.split('(')[0]
-            power_seq = int(msg.split('#')[1])
-        if "Sending Data pkt (SEQ:" in msg:
-            # Process latency
-            # Get the SEQ number which is after "SEQ:"
-            msg = msg.split('SEQ:')[1]
-            # The number goes up to the ) character
-            seq = int(msg.split(')')[0])
-            # Add time at Tx to the node, for latency calculation
-            node.delay_add(seq=seq, delay=0, time_at_tx=time)
-        if "Received Data pkt from:" in msg:
-            # Get the source node ID which is after "Received Data pkt from:"
-            source_id = msg.split("Received Data pkt from:")[1]
-            # split by comma
-            source_id = source_id.split(",")[0]
-            # Split by . and get the last element
-            source_id = int(source_id.split(".")[1])
-            # Get the SEQ number which is after "SEQ:"
-            seq = int(msg.split("SEQ:")[1])
-            # Get the node from the network
-            source_node = controller.network.nodes_get(source_id)
-            # Update the reception time
-            source_node.delay_update_time_at_rx(seq=seq, time_at_rx=time)
-        if "[INFO: TSCH-LOG" in msg and "link  2  17" in msg and "tx" and "st 0":
-            # Get the packet size which is the number after the "len " keyword
-            packet_size = msg.split("len ")[1]
-            # Split by ',' and pick the first element
-            packet_size = int(packet_size.split(",")[0])
-    # If we read a "SA" message we clear the samples
-    if "[INFO: SA" in msg:
-        controller.network.nodes_performance_metrics_clear()
-        start_collecting_samples = True
-        start_sampling_time = time
-        start_throughput_time = time
-        # print(f"Start collecting samples at time: {time}")
-
-
-def process_testlog(testlog, user_requirement, controller):
-    print(f"Processing testlog: {testlog}")
-    # Lets open the file and read line by line
-    try:
-        with open(testlog, "r") as f:
-            contents = f.read()
-            # Lets split the contents by the line break
-            contents = contents.split('\n')
-            # Skip the first two lines
-            contents = contents[2:]
-            # Lets loop through the contents
-            for line in contents:
-                # If we find "script timeout" then we stop
-                if "Script timed out." in line:
-                    break
-                # Split the content by the space
-                line = line.split(' ')
-                # The first element is the time
-                time = int(line[0])
-                # The second element is the node id
-                node_id = int(line[1])
-                # Add node
-                node = controller.network.nodes_add(node_id)
-                # The rest is the message
-                message = ' '.join(line[2:])
-                # lets process the message
-                process_line(time, node, message, controller)
-                # if the time is greater than the start sampling time + sampling period
-                # then we calculate the network average power, latency, and throughput
-                # and save the results in a dict.
-                # We also clear all performance metrics
-                if time > start_sampling_time + sampling_period:
-                    print(f"Start sampling time: {start_sampling_time}")
-                    # reset the start sampling time
-                    start_sampling_time = time
-                # if time is greater than the start sampling time + throughput period
-                # then we calculate the throughput for each node
-                if time > start_throughput_time + throughput_period:
-                    print(f"Start throughput time: {start_throughput_time}")
-                    # reset the start throughput time
-                    start_throughput_time = time
-    except FileNotFoundError:
-        pass
-    except PermissionError as ex:
-        print(f"Cannot read testlog: {ex}")
-        return False
-    # print all power consumption samples
-    for node in controller.network.nodes.values():
-        if node.id == 5:
-            # print(f"Node {node.id} energy samples")
-            # node.energy_print()
-            node.delay_print()
-
 
 def generate_user_requirements():
     user_requirements = []
@@ -165,7 +41,7 @@ def generate_user_requirements():
 
 def evaluate_user_requirement(env, model_path,
                               controller, user_requirement):
-    print(f"Generating TSCH schedule for user requirement: {user_requirement}")
+    # print(f"Generating TSCH schedule for user requirement: {user_requirement}")
     # Load the model
     model = DQN.load(
         model_path, env=env)
@@ -211,7 +87,7 @@ def add_link(src, dst, ch, ts, controller):
 
 
 def run_simulation(args, log_dir, config,
-                   user_requirements, tsch_schedule):
+                   user_requirements, tsch_schedule, output_folder=None):
     if args.contiki:
         config.contiki.source = args.contiki
     controller_class = CONTROLLERS[config.controller_type]
@@ -252,7 +128,7 @@ def run_simulation(args, log_dir, config,
                             destination = link[1]
                             add_link(source, destination, channel,
                                      ts, controller)
-    controller.network.tsch_print(format_row=False)
+    # controller.network.tsch_print(format_row=False)
     # Send the entire routes
     controller.send_routes()
     controller.send_tsch_schedules()
@@ -263,7 +139,7 @@ def run_simulation(args, log_dir, config,
     # Lets open the file and read the last line
     cooja_log = os.path.normpath(
         os.path.join(config.contiki.source, config.contiki.script_folder, 'COOJA.log'))
-    print(f"Cooja log: {cooja_log}")
+    # print(f"Cooja log: {cooja_log}")
     while True:
         # The simulation is completed when we read "TEST OK"
         try:
@@ -276,14 +152,25 @@ def run_simulation(args, log_dir, config,
         except PermissionError as ex:
             print(f"Cannot read Cooja log: {ex}")
             return False
-    print("Simulation completed")
-    # Process the testlog file named COOJA.testlog
-    test_log = os.path.normpath(
+    print("Simulation completed for user requirement: {user_requirements}")
+    # Now that the simulation is completed, we can read the results
+    # The results are in the COOJA.testlog file
+    cooja_testlog = os.path.normpath(
         os.path.join(config.contiki.source, config.contiki.script_folder, 'COOJA.testlog'))
-    print(f"Test log: {test_log}")
-    # Lets open the files and process the results
-    process_testlog(test_log, user_requirements, controller)
-
+    # print(f"Cooja testlog: {cooja_testlog}")
+    # Lets open the file and get the contents
+    with open(cooja_testlog, "r") as f:
+        cooja_testlog_contents = f.read()
+    # Save the coojalog contents in a csv file
+    # The csv file is located in the output folder
+    # The csv file is called user_requirement.csv
+    # write the contents of the cooja_testlog_contents to the csv file
+    if output_folder:
+        csv_file = os.path.normpath(os.path.join(
+            output_folder, f"{user_requirements}.csv"))
+        with open(csv_file, "w") as f:
+            f.write(cooja_testlog_contents)
+    # Stop the controller
     controller.stop()
 
 
@@ -304,6 +191,9 @@ def main(args):
     log_dir = os.path.normpath(os.path.join(SELF_PATH, "trained_model"))
     os.makedirs(log_dir, exist_ok=True)
 
+    # Create the folder of the output if it does not exist
+    os.makedirs(args.output, exist_ok=True)
+
     config = SDWSNControllerConfig.from_json_file(args.config)
     if args.contiki:
         config.contiki.source = args.contiki
@@ -321,7 +211,7 @@ def main(args):
     results_tsch_schedules = {}
 
     # Lets loop only for the first 2 user requirements
-    user_requirements = user_requirements[:2]
+    # user_requirements = user_requirements[:2]
 
     for user_requirement in user_requirements:
         tsch_schedule = evaluate_user_requirement(
@@ -329,59 +219,28 @@ def main(args):
         tsch_schedule_dict = convert_schedule_to_dict(tsch_schedule)
         results_tsch_schedules[user_requirement] = {'ts': tsch_schedule_dict}
 
-    print(f"Results: {results_tsch_schedules}")
+    # print(f"Results: {results_tsch_schedules}")
     # Stop the controller
     controller.stop()
 
     # Loop through the results dictionary
     for user_requirement, tsch_schedule in results_tsch_schedules.items():
-        print(f"Running simulation for TSCH schedule: {user_requirement}")
-        run_simulation(args, log_dir, config, user_requirement, tsch_schedule)
+        # print(f"Running simulation for TSCH schedule: {user_requirement}")
+        run_simulation(args, log_dir, config, user_requirement, tsch_schedule,
+                       output_folder=args.output)
 
-
-# if __name__ == "__main__":
-#     parser = argparse.ArgumentParser()
-#     parser.add_argument("--config", type=str,
-#                         default=CONFIG_FILE, help="Path to the config file.")
-#     parser.add_argument("--model", type=str, default=None,
-#                         help="Path to the model.")
-#     parser.add_argument('--cooja', action='store_true', help='Run in Cooja')
-#     parser.add_argument("--contiki", type=str, default=None,
-#                         help="Path to the Contiki-NG source folder.")
-#     args = parser.parse_args()
-#     main(args)
-#     sys.exit(0)
 
 if __name__ == "__main__":
-    # Process the testlog file named COOJA.testlog
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=str,
                         default=CONFIG_FILE, help="Path to the config file.")
+    parser.add_argument("--model", type=str, default=None,
+                        help="Path to the model.")
+    parser.add_argument('--cooja', action='store_true', help='Run in Cooja')
     parser.add_argument("--contiki", type=str, default=None,
                         help="Path to the Contiki-NG source folder.")
+    parser.add_argument("--output", type=str, default="./results",
+                        help="Path to the output folder.")
     args = parser.parse_args()
-    # -------------------- Create logger --------------------
-    logger = logging.getLogger('main')
-
-    formatter = logging.Formatter(
-        '%(asctime)s - %(message)s')
-    logger.setLevel(logging.DEBUG)
-
-    stream_handler = RichHandler(rich_tracebacks=True)
-    stream_handler.setLevel(logging.INFO)
-    stream_handler.setFormatter(formatter)
-
-    logger.addHandler(stream_handler)
-    config = SDWSNControllerConfig.from_json_file(args.config)
-    controller_class = CONTROLLERS[config.controller_type]
-    controller = controller_class(config)
-    routing_protocol_class = common.ROUTING_PROTOCOLS["ShortestPath"]
-    # Reset the state of the environment to an initial state
-    controller.router = routing_protocol_class(controller.network)
-    # Process the testlog file named COOJA.testlog
-    test_log = os.path.normpath(
-        os.path.join(config.contiki.source, config.contiki.script_folder, 'COOJA.testlog'))
-    print(f"Test log: {test_log}")
-    # Lets open the files and process the results
-    process_testlog(test_log, "", controller)
+    main(args)
     sys.exit(0)
