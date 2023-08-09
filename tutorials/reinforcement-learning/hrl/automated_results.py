@@ -46,7 +46,7 @@ def evaluate_user_requirement(env, model_path,
     model = DQN.load(
         model_path, env=env)
     episode_reward = 0
-    episodes = 10
+    episodes = 1000
     tsch_schedule = None
     for i in range(episodes):
         obs, info = env.reset()
