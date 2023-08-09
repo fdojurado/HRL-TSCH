@@ -152,7 +152,7 @@ def run_simulation(args, log_dir, config,
         except PermissionError as ex:
             print(f"Cannot read Cooja log: {ex}")
             return False
-    print("Simulation completed for user requirement: {user_requirements}")
+    print(f"Simulation completed for user requirement: {user_requirements}")
     # Now that the simulation is completed, we can read the results
     # The results are in the COOJA.testlog file
     cooja_testlog = os.path.normpath(
