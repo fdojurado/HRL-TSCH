@@ -20,6 +20,7 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3 import DQN
 from sdwsn_controller.reinforcement_learning.hrl import common
 from sdwsn_controller.node.node import Node
+import re
 
 from sdwsn_controller.tsch.schedule import cell_type
 
@@ -28,54 +29,45 @@ CONFIG_FILE = os.path.normpath(
     os.path.join(SELF_PATH, "automated_results.json"))
 
 
-def generate_user_requirements():
-    user_requirements = []
-    for alpha in range(0, 11):
-        for beta in range(0, 11):
-            for gamma in range(0, 11):
-                if alpha + beta + gamma == 10:
-                    user_requirements.append(
-                        (alpha / 10, beta / 10, gamma / 10))
-    return user_requirements
+def custom_split(input_str):
+    # Use regular expression to split the string based on the pattern
+    parts = re.findall(r'\d+|"(?:[^"]|(?<=\\)")*"|(?<=,)(?=,)', input_str)
+
+    # Remove extra quotes and spaces
+    parts = [re.sub(r'^"|"$', '', part) for part in parts]
+
+    return parts
 
 
-def evaluate_user_requirement(env, model_path,
-                              controller, user_requirement):
-    # print(f"Generating TSCH schedule for user requirement: {user_requirement}")
-    # Load the model
-    model = DQN.load(
-        model_path, env=env)
-    episode_reward = 0
-    episodes = 1000
-    tsch_schedule = None
-    for i in range(episodes):
-        obs, info = env.reset()
-        controller.user_requirements = user_requirement
-        done = False
-        while (not done):
-            action, _ = model.predict(obs, deterministic=True)
-            obs, reward, done_action, truncated, info = env.step(int(action))
-            done = True if done_action or truncated else False
-            if reward > episode_reward:
-                episode_reward = reward
-                # Save the current TSCH schedule in a numpy array
-                tsch_schedule = controller.network.tsch_schedule_df(row=False)
-    # controller.stop()
-    return tsch_schedule
-
-
-def convert_schedule_to_dict(tsch_schedule):
-    tsch_schedule_dict = {}
-    for index_row, row in tsch_schedule.iterrows():
-        row_dict = {}
-        for index_column, column in enumerate(row):
-            if column != '':
-                time_range = column.strip('()').split('-')
-                time_range = tuple(map(float, time_range))
-                row_dict[index_column] = time_range if len(
-                    time_range) > 1 else ''
-        tsch_schedule_dict[index_row] = row_dict
-    return tsch_schedule_dict
+def load_tsch_schedule(file_path):
+    # The format of the file is:
+    # timeslot, channel0, channel1, etc.
+    # The first line is the header.
+    with open(file_path, "r") as f:
+        lines = f.readlines()
+        tsch_schedule = {}
+        for line in lines[1:]:
+            # print(line)
+            line_comma = line.strip().split(",")
+            # Remove the first element of the line, which is the timeslot
+            ts_number = line_comma[0]
+            timeslot_dict = {}
+            # print(f"Timeslot: {ts_number}")
+            # Split by comma only if they are outside of the parenthesis
+            channels = custom_split(line)
+            # print(f"Channels: {channels}")
+            # Remove the first element of the list, which is the timeslot
+            channels = channels[1:]
+            # Enumerate the channels but dont consider the  ',' elements
+            for i, link in enumerate(channels):
+                if link != "" and link != ",":
+                    # Put this string into a tuple
+                    link = link.strip('()').split(",")
+                    link = tuple(map(float, link))
+                    timeslot_dict[i] = link
+            tsch_schedule[ts_number] = timeslot_dict
+            # print(f"Timeslot dict: {timeslot_dict}")
+        return tsch_schedule
 
 
 def add_link(src, dst, ch, ts, controller):
@@ -111,24 +103,17 @@ def run_simulation(args, log_dir, config,
     # Now we add the TSCH schedule to the network
     # Lets loop through the TSCH schedule timeslots which are
     # the values of the tsch_schedule dictionary
-    for timeslots_dict in tsch_schedule.values():
-        # print(f"Adding timeslots dict: {timeslots_dict}")
-        # Only loop through the timeslots dictionary if it is not empty
-        if timeslots_dict != {}:
-            # Lets loop through the TSCH schedule ts
-            for ts, link in timeslots_dict.items():
-                # print(f"Adding ts: {ts}")
-                # print(f"Adding link: {link}")
-                if ts != {}:
-                    # loop through channels
-                    for channel, link in link.items():
-                        if link != {}:
-                            link = tuple(map(int, link))
-                            source = link[0]
-                            destination = link[1]
-                            add_link(source, destination, channel,
-                                     ts, controller)
-    # controller.network.tsch_print(format_row=False)
+    for ts, links in tsch_schedule.items():
+        ts = int(ts)
+        # loop through the channels dictionary
+        for channel, link in links.items():
+            if link != {}:
+                link = tuple(map(int, link))
+                source = link[0]
+                destination = link[1]
+                add_link(source, destination, channel,
+                         ts, controller)
+    controller.network.tsch_print(format_row=False)
     # Send the entire routes
     controller.send_routes()
     controller.send_tsch_schedules()
@@ -206,26 +191,28 @@ def main(args):
     env = controller.reinforcement_learning.env
     env = Monitor(env, log_dir)
 
-    user_requirements = generate_user_requirements()
-
     results_tsch_schedules = {}
 
-    # Lets loop only for the first 2 user requirements
-    # user_requirements = user_requirements[:2]
-
-    for user_requirement in user_requirements:
-        tsch_schedule = evaluate_user_requirement(
-            env, args.model, controller, user_requirement)
-        tsch_schedule_dict = convert_schedule_to_dict(tsch_schedule)
-        results_tsch_schedules[user_requirement] = {'ts': tsch_schedule_dict}
-
-    # print(f"Results: {results_tsch_schedules}")
-    # Stop the controller
-    controller.stop()
-
+    # From the TSCH schedules folder, we get the TSCH schedules
+    # Lets loop through the TSCH schedules files which are
+    # the files in the TSCH schedules folder
+    for tsch_schedule_file in os.listdir(args.tsch_schedules_folder):
+        # print(f"TSCH schedule file: {tsch_schedule_file}")
+        # Lets load the csv files into a dictionary
+        # The dictionary key is the user requirement
+        # The dictionary value is the TSCH schedule
+        tsch_schedule = load_tsch_schedule(
+            os.path.join(args.tsch_schedules_folder, tsch_schedule_file))
+        # print(f"TSCH schedule: {tsch_schedule}")
+        user_requirement = tsch_schedule_file.split(".csv")[0]
+        # Get what is inside the parenthesis
+        user_requirement = user_requirement.split("(")[1]
+        user_requirement = "(" + user_requirement
+        results_tsch_schedules[user_requirement] = tsch_schedule
+    # print(f"Results TSCH schedules: {results_tsch_schedules}")
     # Loop through the results dictionary
     for user_requirement, tsch_schedule in results_tsch_schedules.items():
-        # print(f"Running simulation for TSCH schedule: {user_requirement}")
+        print(f"Running simulation for TSCH schedule: {user_requirement}")
         run_simulation(args, log_dir, config, user_requirement, tsch_schedule,
                        output_folder=args.output)
 
@@ -239,6 +226,8 @@ if __name__ == "__main__":
     parser.add_argument('--cooja', action='store_true', help='Run in Cooja')
     parser.add_argument("--contiki", type=str, default=None,
                         help="Path to the Contiki-NG source folder.")
+    parser.add_argument("--tsch_schedules_folder", type=str, default=None,
+                        help="Path to the TSCH schedules folder.")
     parser.add_argument("--output", type=str, default="./results",
                         help="Path to the output folder.")
     args = parser.parse_args()
