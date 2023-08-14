@@ -197,6 +197,9 @@ def main(args):
     # Lets loop through the TSCH schedules files which are
     # the files in the TSCH schedules folder
     for tsch_schedule_file in os.listdir(args.tsch_schedules_folder):
+        # Skip the files that are not csv files
+        if not tsch_schedule_file.endswith(".csv"):
+            continue
         # print(f"TSCH schedule file: {tsch_schedule_file}")
         # Lets load the csv files into a dictionary
         # The dictionary key is the user requirement
