@@ -184,6 +184,8 @@ def main(args):
         config.contiki.source = args.contiki
     if not args.cooja:
         config.reinforcement_learning.run_in_cooja = args.cooja
+    if args.orchestra:
+        config.contiki.simulation_script = "cooja-elise-rl-tsch-orchestra.csc"
 
     controller_class = CONTROLLERS[config.controller_type]
     controller = controller_class(config)
@@ -233,6 +235,8 @@ if __name__ == "__main__":
                         help="Path to the TSCH schedules folder.")
     parser.add_argument("--output", type=str, default="./results",
                         help="Path to the output folder.")
+    parser.add_argument("-orch", "--orchestra", action='store_true',
+                        help="Run the orchestra experiment.")
     args = parser.parse_args()
     main(args)
     sys.exit(0)
