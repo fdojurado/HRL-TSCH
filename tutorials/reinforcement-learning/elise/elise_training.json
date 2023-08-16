@@ -1,0 +1,37 @@
+{
+    "name": "numerical controller approx model",
+    "controller_type": "numerical controller",
+    "reinforcement_learning": {
+        "reward_processor": "NumericalRewardProcessing",
+        "max_episode_steps": 50,
+        "env": "slotframeEnv"
+    },
+    "performance_metrics": {
+        "energy": {
+            "weights": [
+                4.05512112e-09,
+                -1.00499247e-06,
+                9.45304044e-05,
+                -4.18439037e-03,
+                8.94826219e-01
+            ],
+            "norm_offset": 0.86
+        },
+        "delay": {
+            "weights": [
+                5.72125971e-08,
+                -3.04039028e-06,
+                3.23286463e-04,
+                9.43604584e-01
+            ],
+            "norm_offset": 0.94
+        },
+        "pdr": {
+            "weights": [
+                -7.90364727e-18,
+                1.00000000e+00
+            ],
+            "norm_offset": 0.0
+        }
+    }
+}

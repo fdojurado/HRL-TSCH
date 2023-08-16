@@ -4,6 +4,7 @@ from sdwsn_controller.reinforcement_learning.wrappers\
 from sdwsn_controller.result_analysis import run_analysis
 from stable_baselines3.common.monitor import Monitor
 from rich.logging import RichHandler
+from stable_baselines3 import DQN
 
 
 import argparse
@@ -16,6 +17,7 @@ import numpy as np
 SELF_PATH = os.path.dirname(os.path.abspath(__file__))
 CONFIG_FILE = os.path.normpath(
     os.path.join(SELF_PATH, "elise.json"))
+
 
 def plot_approximation_model(file_path):
     df = pd.read_csv(file_path)
@@ -63,6 +65,7 @@ def plot_approximation_model(file_path):
         title="slotframe_size",
         path=args.output
     )
+
 
 def approximation_model(env, args, controller):
     # Pandas df to store results at each iteration
@@ -116,10 +119,27 @@ def approximation_model(env, args, controller):
     controller.stop()
 
 
-def train(config, controller, env, args, log_dir):
+def train(env, args, log_dir):
     best_model = SaveOnBestTrainingRewardCallback(
         check_freq=100, log_dir=log_dir)
-    # Lets override the TSCH Schedule
+    model = DQN("MlpPolicy",
+                env,
+                learning_starts=32,
+                target_update_interval=64,
+                buffer_size=2000,
+                batch_size=16,
+                tensorboard_log=log_dir,
+                verbose=1)
+
+    model.learn(total_timesteps=int(500e3),
+                tb_log_name='training', callback=best_model)
+    # Let's save the model
+    path = "".join([args.output, "trained_model"])
+    model.save(path)
+
+    del model  # remove to demonstrate saving and loading
+
+    return path
 
 
 def main(args):
@@ -167,10 +187,11 @@ def main(args):
             return
         # Plot the approximation model
         plot_approximation_model(args.file_path)
+        return
 
     # If train is true, we train the model
     if args.train:
-        train(config, controller, env, args, log_dir)
+        train(env, args, log_dir)
 
 
 if __name__ == "__main__":
