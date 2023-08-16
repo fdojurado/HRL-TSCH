@@ -113,6 +113,9 @@ def run_simulation(args, log_dir, config,
                 destination = link[1]
                 add_link(source, destination, channel,
                          ts, controller)
+    # Set the slotframe size if provided
+    if args.slotframe:
+        controller.network.tsch_slotframe_size = args.slotframe
     controller.network.tsch_print(format_row=False)
     # Send the entire routes
     controller.send_routes()
@@ -235,6 +238,8 @@ if __name__ == "__main__":
                         help="Path to the TSCH schedules folder.")
     parser.add_argument("--output", type=str, default="./results",
                         help="Path to the output folder.")
+    parser.add_argument("-sf", "--slotframe", type=int, default=None,
+                        help="Slotframe size.")
     parser.add_argument("-orch", "--orchestra", action='store_true',
                         help="Run the orchestra experiment.")
     args = parser.parse_args()
