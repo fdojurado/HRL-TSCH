@@ -142,6 +142,38 @@ def train(env, args, log_dir):
     return path
 
 
+def evaluate_requirement(env, model_path, controller, user_requirement, model):
+    sf = 0
+    step_reward = 0
+    # Lets loop 100 times per user requirement
+    for _ in range(100):
+        obs, info = env.reset()
+        controller.user_requirements = user_requirement
+        done = False
+        while (not done):
+            action, _ = model.predict(obs, deterministic=True)
+            obs, reward, done_action, truncated, info = env.step(int(action))
+            done = True if done_action or truncated else False
+            if reward > step_reward:
+                step_reward = reward
+                sf = info['current_sf_len']
+        # controller.stop()
+    return sf
+
+def evaluation(env, model_path):
+
+    # Set of user requirements to evaluate
+    user_requirements = [(0.1, 0.7, 0.2), (0.7, 0.2, 0.1), (0.1, 0.2, 0.7)]
+    results = {}
+    # Load the model
+    model = DQN.load(
+        model_path, env=env)
+    for user_requirement in user_requirements:
+        sf = evaluate_requirement(env, model_path, env.controller, user_requirement, model)
+        results[user_requirement] = sf
+    print(results)
+
+
 def main(args):
     # -------------------- Create logger --------------------
     logger = logging.getLogger('main')
@@ -193,6 +225,9 @@ def main(args):
     if args.train:
         train(env, args, log_dir)
 
+    if args.evaluate:
+        evaluation(env, args.model)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -210,6 +245,9 @@ if __name__ == "__main__":
     # Flag to check if we train or evaluate
     parser.add_argument('--train', action='store_true',
                         help='Train the model or not')
+    # evaluate?
+    parser.add_argument('--evaluate', action='store_true',
+                        help='Evaluate the model or not')
     parser.add_argument('--cooja', action='store_true', help='Run in Cooja')
     parser.add_argument("--contiki", type=str, default=None,
                         help="Path to the Contiki-NG source folder.")
