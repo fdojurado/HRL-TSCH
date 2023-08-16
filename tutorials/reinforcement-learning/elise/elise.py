@@ -68,9 +68,7 @@ def approximation_model(env, args, controller):
     # Pandas df to store results at each iteration
     df = pd.DataFrame()
     # Reset environment
-    print("Resetting environment")
     obs, _ = env.reset()
-    print("Resetting environment done")
     assert np.all(obs)
     # Get last observations (not normalized) including the SF size
     observations = controller.get_state()
@@ -83,7 +81,7 @@ def approximation_model(env, args, controller):
     last_ts_in_schedule = observations['last_ts_in_schedule']
     controller.user_requirements = (0.4, 0.3, 0.3)
     increase = 1
-    for _ in range(5):
+    for _ in range(200):
         if increase:
             if sf_size < env.max_slotframe_size - 2:
                 action = 0

@@ -3,7 +3,7 @@
     "controller_type": "native controller",
     "network": {
         "name": "Cooja",
-        "processing_window": 1000,
+        "processing_window": 200,
         "data_period": 1,
         "na_period": 3
     },
