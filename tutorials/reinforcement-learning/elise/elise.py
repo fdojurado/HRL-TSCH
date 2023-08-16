@@ -163,7 +163,7 @@ def evaluate_requirement(env, model_path, controller, user_requirement, model):
 def evaluation(env, model_path):
 
     # Set of user requirements to evaluate
-    user_requirements = [(0.1, 0.7, 0.2), (0.7, 0.2, 0.1), (0.1, 0.2, 0.7)]
+    user_requirements = [(0.1, 0.7, 0.2), (0.7, 0.3, 0), (0.1, 0.2, 0.7)]
     results = {}
     # Load the model
     model = DQN.load(
