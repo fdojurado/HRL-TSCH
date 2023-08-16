@@ -1,0 +1,48 @@
+{
+    "name": "native controller approx model",
+    "controller_type": "native controller",
+    "network": {
+        "name": "Cooja",
+        "processing_window": 1000,
+        "data_period": 1,
+        "na_period": 3
+    },
+    "sink_comm": {
+        "name": "socket",
+        "host_dev": "127.0.0.1",
+        "port_baud": 60001
+    },
+    "tsch": {
+        "scheduler": "Hard Coded Scheduler",
+        "max_channel": 2,
+        "max_slotframe": 70,
+        "slot_duration": 10
+    },
+    "routing": {
+        "algo": "ShortestPath"
+    },
+    "contiki": {
+        "script_folder": "examples/elise",
+        "source": "/Users/fernando/contiki-ng",
+        "simulation_script": "cooja-elise.csc",
+        "port": 60001
+    },
+    "reinforcement_learning": {
+        "reward_processor": "EmulatedRewardProcessing",
+        "max_episode_steps": 300,
+        "env": "slotframeEnv",
+        "run_in_cooja": true
+    },
+    "performance_metrics": {
+        "energy": {
+            "norm_offset": 0.70
+        },
+        "delay": {
+            "max": 17000,
+            "norm_offset": 0.94
+        },
+        "pdr": {
+            "norm_offset": 0.0
+        }
+    }
+}
