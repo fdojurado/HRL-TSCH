@@ -29,8 +29,8 @@ def plot_approximation_model(file_path):
         x_axis_name=r'$|C|$',
         y_axis_name=r'$\widetilde{P}$',
         degree=4,
-        txt_loc=[8, 0.89],
-        y_axis_limit=[0.86, 0.9]
+        # txt_loc=[8, 0.89],
+        # y_axis_limit=[0.86, 0.9]
     )
     # Normalized delay
     run_analysis.plot_fit_curves(
@@ -42,8 +42,8 @@ def plot_approximation_model(file_path):
         x_axis_name=r'$|C|$',
         y_axis_name=r'$\widetilde{D}$',
         degree=3,
-        txt_loc=[8, 0.045],
-        y_axis_limit=[0, 0.95]
+        # txt_loc=[8, 0.045],
+        # y_axis_limit=[0, 0.95]
     )
     run_analysis.plot_fit_curves(
         df=df,
@@ -54,8 +54,8 @@ def plot_approximation_model(file_path):
         x_axis_name=r'$|C|$',
         y_axis_name=r'$\widetilde{R}$',
         degree=1,
-        txt_loc=[25, 0.7],
-        y_axis_limit=[0.65, 1]
+        # txt_loc=[25, 0.7],
+        # y_axis_limit=[0.65, 1]
     )
     # Metrics vs. Slotframe Size
     run_analysis.plot_against_sf_size(
