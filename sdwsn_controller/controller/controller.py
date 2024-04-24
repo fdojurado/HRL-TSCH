@@ -16,6 +16,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import logging
+import random
 
 import os
 
@@ -124,9 +125,12 @@ class Controller(BaseController):
             with open(self.__new_simulation_script, "w") as new_tmp_file:
                 new_tmp_file.write(filedata)
 
+        random_seed = random.randint(0, 100000)
+
         args = " ".join(["cd", self.__cooja_path, "&&", "exec ./gradlew run --args='-nogui=" +
                          self.__new_simulation_script, "-contiki=" + self.__contiki_source+" -logdir=" +
-                         self.__simulation_folder+" -logname=COOJA"+"'"])
+                         self.__simulation_folder+" -logname=COOJA"+" -random-seed="+str(random_seed) 
+                         +"'"])
 
         self.__proc = Popen(args, stdout=PIPE, stderr=STDOUT, stdin=PIPE,
                             shell=True, universal_newlines=True, preexec_fn=os.setsid)
