@@ -308,7 +308,7 @@ class Data_Packet:
     @classmethod
     def unpack(cls, packed_data):
         cycle_seq, seq, temp, humidity, light, asn_ls4b_lsb, asn_ls4b_msb, asn_ms1b = struct.unpack(
-            '!HBBBBHHB', packed_data)
+            '!HHBBBHHB', packed_data)
         return cls(cycle_seq=cycle_seq, seq=seq, temp=temp, humidity=humidity,
                    light=light, asn_ls4b_lsb=asn_ls4b_lsb, asn_ls4b_msb=asn_ls4b_msb, asn_ms1b=asn_ms1b)
 
