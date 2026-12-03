@@ -254,6 +254,8 @@ def evaluation_user_requirements(env, model_path, controller,
                     'reward']
     # Test the trained agent for a specific user requirements
     episode_reward = 0
+    tsch_schedule = None
+    df = None
     episodes = 100
     for i in range(episodes):
         obs, info = env.reset()
@@ -273,6 +275,10 @@ def evaluation_user_requirements(env, model_path, controller,
                            info['throughput'], reward]
                 df = pd.DataFrame([results], columns=column_names)
     # Print the reward value and the TSCH schedule which is stored in a numpy array
+    if tsch_schedule is None:
+        print(f"User requirements: {user_requirements}: "
+              "no step with a positive reward was found")
+        return
     print(f"User requirements: {user_requirements}, reward: {episode_reward}")
     # Print the pandas dataframe
     print(df.to_string())

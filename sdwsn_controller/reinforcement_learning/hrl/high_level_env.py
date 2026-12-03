@@ -200,8 +200,10 @@ class HighLevelEnv(gym.Env):
                     self.add_link_env.set_link(
                         link=link, link_normalized=self.link_normalized)
                     # self.controller.network.tsch_print()
-                    if self.prev_obs is None:
-                        self.prev_obs, _, _ = self.add_link_env.get_obs()
+                    # Build the low-level observation for the link just set
+                    # (reusing the previous step's observation would describe
+                    # the previous link).
+                    self.prev_obs, _, _ = self.add_link_env.get_obs()
                     # print(f"obs: {obs}, len: {obs.size}")
                     action, _ = self.add_link_model.predict(
                         self.prev_obs, deterministic=True)
@@ -227,8 +229,8 @@ class HighLevelEnv(gym.Env):
                     # Set the link to the low level environment
                     self.rm_link_env.set_link(
                         link=link, link_normalized=self.link_normalized)
-                    if self.prev_obs is None:
-                        self.prev_obs, _, _ = self.rm_link_env.get_obs()
+                    # Build the low-level observation for the link just set.
+                    self.prev_obs, _, _ = self.rm_link_env.get_obs()
                     # print(f"obs: {obs}, len: {obs.size}")
                     action, _ = self.rm_link_model.predict(
                         self.prev_obs, deterministic=True)
