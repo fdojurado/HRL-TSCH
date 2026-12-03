@@ -1,29 +1,69 @@
-<!-- <img src="https://github.com/SDWSN-controller/SDWSN-controller.github.io/blob/develop/images/logo/Contiki_logo_2RGB.png" alt="Logo" width="256"> -->
+# HRL-TSCH: Hierarchical reinforcement learning TSCH scheduler for IIoT
 
-# ELISE: The SDN-based solution for the next generation of IoT networks
+[![License: BSD 3-Clause](https://img.shields.io/badge/license-BSD%203--Clause-brightgreen.svg)](LICENSE)
+[![DOI](https://img.shields.io/badge/DOI-10.1109%2FTCCN.2024.3408459-blue)](https://doi.org/10.1109/TCCN.2024.3408459)
 
-<!-- [![Github Actions](https://github.com/SDWSN-controller/SDWSN-controller/workflows/CI/badge.svg?branch=develop)](https://github.com/SDWSN-controller/SDWSN-controller/actions)
-[![Documentation Status](https://readthedocs.org/projects/SDWSN-controller/badge/?version=develop)](https://SDWSN-controller.readthedocs.io/en/develop/?badge=develop) -->
-[![license](https://img.shields.io/badge/license-3--clause%20bsd-brightgreen.svg)](https://github.com/fdojurado/SDWSN-controller/blob/develop/LICENSE.md)
-[![Latest release](https://img.shields.io/github/release/SDWSN-controller/SDWSN-controller.svg)](https://github.com/fdojurado/SDWSN-controller/releases/latest)
-[![GitHub Release Date](https://img.shields.io/github/release-date/SDWSN-controller/SDWSN-controller.svg)](https://github.com/fdojurado/SDWSN-controller/releases/latest)
-[![Last commit](https://img.shields.io/github/last-commit/SDWSN-controller/SDWSN-controller.svg)](https://github.com/fdojurado/SDWSN-controller/commit/HEAD)
+Reference implementation for the paper *HRL-TSCH: A Hierarchical Reinforcement
+Learning-based TSCH Scheduler for IIoT* (IEEE Transactions on Cognitive
+Communications and Networking, 2024).
 
-<!-- [![Stack Overflow Tag](https://img.shields.io/badge/Stack%20Overflow%20tag-Contiki--NG-blue?logo=stackoverflow)](https://stackoverflow.com/questions/tagged/SDWSN-controller) -->
-<!-- [![Gitter](https://img.shields.io/badge/Gitter-Contiki--NG-blue?logo=gitter)](https://gitter.im/SDWSN-controller) -->
-[![Twitter](https://img.shields.io/badge/Twitter-%40contiki__NG__SDWSN-blue?logo=twitter)](https://twitter.com/fdojurado)
+This is research code. It extends the
+[ELISE SDN controller](https://github.com/fdojurado/SDWSN-controller), which
+runs the centralised TSCH network, with a two-level agent: a high-level policy
+picks a link and whether to add or remove a cell for it, and low-level
+policies pick the cell (channel and timeslot) to add or remove.
+
+## Where the HRL-TSCH code is (branch `elise-results`, the default)
+
+| Path | What it is |
+|---|---|
+| `sdwsn_controller/reinforcement_learning/hrl/` | Gym environments: `high_level_env.py`, `add_link_env.py`, `remove_link_env.py` |
+| `sdwsn_controller/reinforcement_learning/hrl/pre_trained/` | Pretrained agents (`high_level.zip`, `add.zip`, `remove.zip`) |
+| `sdwsn_controller/reinforcement_learning/hrl_reward_processing.py` | Reward for the hierarchical agent |
+| `tutorials/reinforcement-learning/hrl/hrl.py` | Train or run one level: `--env {high_level,add,remove}`, `--train`, `--cooja`, `--contiki <path>` |
+| `tutorials/reinforcement-learning/hrl/automated_results.py` | Runs the evaluation and writes results (`--model`, `--tsch_schedules_folder`, `--orchestra` for the baseline) |
+| `tutorials/reinforcement-learning/hrl/schedules*/` | TSCH schedules used in the paper's evaluation |
+
+The `*.json` files next to the scripts are the controller configurations. Set
+`contiki.source` to your own Contiki-NG-SDWSN checkout (the `contiki-ng`
+submodule) before running.
+
+```bash
+git clone --recurse-submodules https://github.com/fdojurado/SDWSN-HRL
+cd SDWSN-HRL
+pip install -e .
+```
+
+## Citation
+
+```bibtex
+@article{jurado2024hrltsch,
+  title   = {{HRL-TSCH}: A Hierarchical Reinforcement Learning-based {TSCH} Scheduler for {IIoT}},
+  author  = {Jurado-Lasso, F. Fernando and Orfanidis, Charalampos and Jurado, Jesus Fabian and Fafoutis, Xenofon},
+  journal = {IEEE Transactions on Cognitive Communications and Networking},
+  year    = {2024},
+  volume  = {10},
+  number  = {6},
+  pages   = {2102--2118},
+  doi     = {10.1109/TCCN.2024.3408459}
+}
+```
+
+---
+
+## About the ELISE controller this builds on
 
 ELISE is built upon multidisciplinary research efforts of Software-Defined Networking (SDN), Wireless Sensor Networks (WSNs), and Machine Learning (ML).
 
-The ELISE project comprises two main componenets: [SDWSN Network OS](https://github.com/fdojurado/contiki-ng) and the SDWSN controller.
+The ELISE project comprises two main components: [SDWSN Network OS](https://github.com/fdojurado/contiki-ng) and the SDWSN controller.
 
 ## SDWSN Controller
 
 The SDWSN controller features the main functionalities described below:
 
 * Multiple controller types including a container controller for the Cooja network simulator (Only docker is supported) and a controller for FIT IoT LAB platforms.
-* A Reinforcement learning module to manage the environment, reward processing, and etc.
-* A mongo database that stored network information.
+* A Reinforcement learning module to manage the environment, reward processing, and so on.
+* A MongoDB database that stores network information.
 * TSCH module for designing and building schedules.
 * Routing module to manage routing paths of the SDWSN.
 * Serial interface that handles the communication with the sink node of the SDWSN.
@@ -45,11 +85,7 @@ This repository has all components added as submodules, and it also has scripts 
 <!-- * Web site: http://contiki-ng.org -->
 <!-- * Nightly testbed runs: https://contiki-ng.github.io/testbed -->
 
-Engage with the community:
-
-* Discussions on GitHub: https://github.com/fdojurado/SDWSN-controller/discussions
-* Twitter: https://twitter.com/fdojurado
 
 ## License
-[BSD 3-Clause License](https://github.com/fdojurado/SDWSN-controller/blob/main/LICENSE)
-## Repository structure
+
+[BSD 3-Clause License](LICENSE)
