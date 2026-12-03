@@ -48,7 +48,7 @@ Commits after that tag are fixes found when the code was reviewed for release:
   paper were measured in Cooja and those measurements stand, but the search
   that produced them ran with this behaviour.
 - **Reward on a failed low-level action.** When the low-level agent's action
-  fails, the high-level step still returns the +1/+2 earned by its checks
+  fails, the high-level step still returns the +2 earned by its earlier checks
   before ending the episode. This is unchanged.
 - **`evaluation_user_requirements` in `hrl.py`** keeps the best single-step
   reward across all episodes (not per episode), and sets the user requirements
