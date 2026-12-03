@@ -29,10 +29,34 @@ The `*.json` files next to the scripts are the controller configurations. Set
 submodule) before running.
 
 ```bash
-git clone --recurse-submodules https://github.com/fdojurado/SDWSN-HRL
-cd SDWSN-HRL
+git clone --recurse-submodules https://github.com/fdojurado/HRL-TSCH
+cd HRL-TSCH
 pip install -e .
 ```
+
+## Paper version and known issues
+
+The exact code used for the paper is tagged
+[`tccn-2024`](https://github.com/fdojurado/HRL-TSCH/tree/tccn-2024).
+Commits after that tag are fixes found when the code was reviewed for release:
+
+- **Low-level observation (fixed after `tccn-2024`).** In the paper version,
+  `HighLevelEnv.step()` built the low-level observation only on the first step
+  of an episode and then reused the observation returned by the previous
+  low-level step. From the second step on, the add/remove agents therefore
+  chose a cell using the previous link's state. The schedules evaluated in the
+  paper were measured in Cooja and those measurements stand, but the search
+  that produced them ran with this behaviour.
+- **Reward on a failed low-level action.** When the low-level agent's action
+  fails, the high-level step still returns the +1/+2 earned by its checks
+  before ending the episode. This is unchanged.
+- **`evaluation_user_requirements` in `hrl.py`** keeps the best single-step
+  reward across all episodes (not per episode), and sets the user requirements
+  after `reset()`, so the first action sees the previous requirements. It now
+  reports when no positive-reward step is found instead of crashing.
+- **Fixed topology.** The high-level action set is written for the paper's
+  10-node topology (`pairs` in `high_level_env.py`); other networks need it
+  changed.
 
 ## Citation
 
