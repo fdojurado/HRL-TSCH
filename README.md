@@ -29,6 +29,10 @@ The `*.json` files next to the scripts are the controller configurations.
 
 ## Quick start
 
+This section is also available as a
+[step-by-step guide](https://fdojurado.github.io/notes/hrl-tsch-quick-start/),
+with the time each step takes, the expected output and common errors.
+
 You need Git, Python 3.10 and Docker. The simulated nodes only compile for
 x86-64, so Cooja runs in a container. This also works on Apple Silicon Macs,
 where Docker emulates x86-64. Have about 10 GB of free disk: 2 GB for the code
@@ -100,9 +104,10 @@ Two runs of each gave:
 
 HRL-TSCH uses about 1 mW more than Orchestra and loses far fewer packets, as in
 the paper (Figs. 6 and 7). The low-power weights save power compared with the
-other HRL-TSCH schedules, not with Orchestra. Packet loss is high for both
-because link-layer retransmissions are off, as in the paper's main experiments
-(`TSCH_CONF_MAC_MAX_FRAME_RETRIES` in `project-conf.h`).
+other HRL-TSCH schedules, not with Orchestra. These runs do not use link-layer
+retransmissions (`TSCH_CONF_MAC_MAX_FRAME_RETRIES` in `project-conf.h`). In the
+paper, enabling them lowers the loss of HRL-TSCH, but not that of Orchestra
+(Fig. 7).
 
 Your numbers will differ, because the time at which the controller installs the
 schedule depends on your computer.
