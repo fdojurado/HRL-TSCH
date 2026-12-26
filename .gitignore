@@ -79,3 +79,9 @@ docs/_build/
 *.wmv
 
 
+
+# HRL-TSCH run outputs
+tutorials/reinforcement-learning/hrl/one-schedule/
+tutorials/reinforcement-learning/hrl/results*/
+tutorials/reinforcement-learning/hrl/trained_model/
+tutorials/reinforcement-learning/hrl/tensorlog/

@@ -363,7 +363,8 @@ def main(argparse):
     config = SDWSNControllerConfig.from_json_file(argparse.config)
     # Overwrite the contiki source in the config file
     if argparse.contiki:
-        config.contiki.source = argparse.contiki
+        config.contiki.source = os.path.abspath(argparse.contiki)
+        config.docker.contiki = config.contiki.source
     # Overwrite the run in cooja in the config file
     # By default all environments run in Cooja
     if argparse.cooja is False:

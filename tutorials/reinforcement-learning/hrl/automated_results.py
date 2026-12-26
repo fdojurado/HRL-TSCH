@@ -80,8 +80,6 @@ def add_link(src, dst, ch, ts, controller):
 
 def run_simulation(args, log_dir, config,
                    user_requirements, tsch_schedule, output_folder=None):
-    if args.contiki:
-        config.contiki.source = args.contiki
     controller_class = CONTROLLERS[config.controller_type]
     controller = controller_class(config)
     env = controller.reinforcement_learning.env
@@ -184,11 +182,13 @@ def main(args):
 
     config = SDWSNControllerConfig.from_json_file(args.config)
     if args.contiki:
-        config.contiki.source = args.contiki
+        config.contiki.source = os.path.abspath(args.contiki)
+        config.docker.contiki = config.contiki.source
     if not args.cooja:
         config.reinforcement_learning.run_in_cooja = args.cooja
     if args.orchestra:
         config.contiki.simulation_script = "cooja-elise-rl-tsch-orchestra.csc"
+        config.docker.simulation_script = config.contiki.simulation_script
 
     controller_class = CONTROLLERS[config.controller_type]
     controller = controller_class(config)
