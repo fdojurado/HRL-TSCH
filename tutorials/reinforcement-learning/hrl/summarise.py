@@ -3,12 +3,13 @@
 Usage: python summarise.py results/*.csv
 
 Samples start 30 s after the last TSCH schedule reaches the network, so the
-start-up phase is left out.
+start-up phase is left out. All values are averaged per node first and then over
+the nodes, as in the paper.
 """
 import re
 import sys
 from collections import defaultdict
-from statistics import mean, median
+from statistics import mean
 
 SENT = re.compile(r"Sending Data pkt \(SEQ: (\d+)\)")
 RECEIVED = re.compile(r"Received Data pkt from: \d+\.(\d+), SEQ: (\d+)")
@@ -37,14 +38,16 @@ def summarise(path):
             received.setdefault((int(m[1]), int(m[2])), t)
         elif m := POWER.search(msg):
             power[node].append(int(m[1]) / 1000)
-    loss = []
+    loss, latency = [], []
     for node in sorted({n for n, _ in sent}):
         packets = [p for p in sent if p[0] == node]
-        loss.append(1 - sum(p in received for p in packets) / len(packets))
-    latency = [(received[p] - sent[p]) / 1000 for p in sent if p in received]
+        arrived = [p for p in packets if p in received]
+        loss.append(1 - len(arrived) / len(packets))
+        if arrived:
+            latency.append(mean(received[p] - sent[p] for p in arrived) / 1000)
     print(path)
     print(f"  packet loss  {100 * mean(loss):.1f} %")
-    print(f"  latency      {mean(latency):.0f} ms (median {median(latency):.0f} ms)")
+    print(f"  latency      {mean(latency):.0f} ms")
     print(f"  power        {mean(mean(p) for p in power.values()):.2f} mW")
 
 

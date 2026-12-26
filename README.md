@@ -77,8 +77,8 @@ after the other. Run one simulation at a time, because they share port 60001.
 The warning "No MQTT instance running" is harmless.
 
 `summarise.py` starts measuring 30 s after the last schedule is installed. It
-prints the packet loss and power averaged over the nodes, and the mean latency
-of the packets that arrive.
+prints the packet loss, the latency of the packets that arrive and the power, each
+averaged per node and then over the nodes, as in the paper.
 
 **4. Compare with Orchestra.** Stay in the same folder, add `--orchestra` and use
 another output folder. The script still needs a schedules folder and names the
@@ -95,8 +95,8 @@ Two runs of each gave:
 
 | | Packet loss | Mean latency | Power |
 |---|---|---|---|
-| HRL-TSCH (0.8, 0.1, 0.1) | 11.1 % and 10.5 % | 139 and 147 ms | 9.01 and 9.01 mW |
-| Orchestra | 58.8 % and 56.4 % | 216 and 268 ms | 8.08 and 8.10 mW |
+| HRL-TSCH (0.8, 0.1, 0.1) | 11.1 % and 10.5 % | 141 and 150 ms | 9.01 and 9.01 mW |
+| Orchestra | 58.8 % and 56.4 % | 296 and 292 ms | 8.08 and 8.10 mW |
 
 HRL-TSCH uses about 1 mW more than Orchestra and loses far fewer packets, as in
 the paper (Figs. 6 and 7). The low-power weights save power compared with the
