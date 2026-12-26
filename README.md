@@ -31,7 +31,13 @@ The `*.json` files next to the scripts are the controller configurations.
 
 You need Git, Python 3.10 and Docker. The simulated nodes only compile for
 x86-64, so Cooja runs in a container. This also works on Apple Silicon Macs,
-where Docker emulates x86-64.
+where Docker emulates x86-64. Have about 10 GB of free disk: 2 GB for the code
+and the Python packages, and 6 GB for the Docker image.
+
+Some terms: [Cooja](https://docs.contiki-ng.org/) is the network simulator of
+Contiki-NG. TSCH divides time into slots, and a slotframe is a group of slots
+that repeats. A cell is one slot on one channel, given to one link. Orchestra is
+the TSCH scheduler used as the baseline.
 
 **1. Get the code.** The `contiki-ng` submodule has the node firmware.
 
@@ -43,18 +49,20 @@ source .venv/bin/activate
 pip install -e .
 ```
 
-**2. Build the Cooja image.** It is the Contiki-NG image with Java 17.
+**2. Build the Cooja image.** It is the Contiki-NG image with
+Java 17. The first build downloads the base image, which takes a while.
 
 ```bash
 docker build --platform linux/amd64 -t hrl-tsch-cooja docker
 ```
 
 **3. Simulate one of the paper's schedules.** The three numbers in the file name
-are the weights for power, delay and throughput. This one favours low power.
+are the weights for power, delay and throughput. This one gives most weight to
+power.
 
 ```bash
 cd tutorials/reinforcement-learning/hrl
-mkdir one-schedule
+mkdir -p one-schedule
 cp "schedules/ts_(0.8, 0.1, 0.1).csv" one-schedule/
 python automated_results.py --cooja --config docker.json \
     --contiki ../../../contiki-ng \
@@ -65,9 +73,16 @@ python summarise.py results/*.csv
 It simulates 40 minutes of network time, which took two to three minutes on an
 Apple M2 Pro. The log is written to `results/` at the end. Use
 `--tsch_schedules_folder schedules` to run the six schedules of the paper, one
-after the other.
+after the other. Run one simulation at a time, because they share port 60001.
+The warning "No MQTT instance running" is harmless.
 
-**4. Compare with Orchestra.** Add `--orchestra` and use another output folder.
+`summarise.py` starts measuring 30 s after the last schedule is installed. It
+prints the packet loss and power averaged over the nodes, and the mean latency
+of the packets that arrive.
+
+**4. Compare with Orchestra.** Stay in the same folder, add `--orchestra` and use
+another output folder. The script still needs a schedules folder and names the
+output after it, but Orchestra builds its own schedule, with 11 slots.
 
 ```bash
 python automated_results.py --cooja --orchestra --config docker.json \
@@ -76,25 +91,43 @@ python automated_results.py --cooja --orchestra --config docker.json \
 python summarise.py results-orchestra/*.csv
 ```
 
-One run of each gave:
+Two runs of each gave:
 
-| | Packet loss | Latency | Power |
+| | Packet loss | Mean latency | Power |
 |---|---|---|---|
-| HRL-TSCH (0.8, 0.1, 0.1) | 11.1 % | 139 ms | 9.01 mW |
-| Orchestra | 58.8 % | 216 ms | 8.08 mW |
+| HRL-TSCH (0.8, 0.1, 0.1) | 11.1 % and 10.5 % | 139 and 147 ms | 9.01 and 9.01 mW |
+| Orchestra | 58.8 % and 56.4 % | 216 and 268 ms | 8.08 and 8.10 mW |
 
-Your numbers will differ a little, because the time at which the controller
-installs the schedule depends on your computer.
+HRL-TSCH uses about 1 mW more than Orchestra and loses far fewer packets, as in
+the paper (Figs. 6 and 7). The low-power weights save power compared with the
+other HRL-TSCH schedules, not with Orchestra. Packet loss is high for both
+because link-layer retransmissions are off, as in the paper's main experiments
+(`TSCH_CONF_MAC_MAX_FRAME_RETRIES` in `project-conf.h`).
 
-**5. Ask the pretrained agent for a schedule.** Cooja starts only to discover the
-network. The agent then builds a schedule for each of three sets of weights and
-prints it.
+Your numbers will differ, because the time at which the controller installs the
+schedule depends on your computer.
+
+**5. Ask the pretrained agent for a schedule.** Without `--cooja`, Cooja starts
+only to discover the network, and the agent then works with the analytical
+model. This takes one to two minutes.
 
 ```bash
 python hrl.py --env high_level --config docker.json \
     --contiki ../../../contiki-ng \
     --model ../../../sdwsn_controller/reinforcement_learning/hrl/pre_trained/high_level.zip
 ```
+
+Look for the three lines that start with `User requirements:`, for the weights
+(0.4, 0.4, 0.2), (0.2, 0.4, 0.4) and (0.4, 0.2, 0.4). Each is followed by the
+model's estimates (power in uW, delay in ms) and the schedule. Rows are
+timeslots, columns are channels, and `(3.0-1.0)` means that node 3 sends to
+node 1. The estimates are not Cooja measurements, so do not compare them with
+steps 3 and 4. There is no script yet to turn this output into a CSV file for
+step 3.
+
+Each run leaves a stopped container. List them with
+`docker ps -a --filter ancestor=hrl-tsch-cooja` and remove them with
+`docker rm <id>`.
 
 If a run seems stuck at "Simulation compilation error, starting over", stop it
 with Ctrl+C and read the end of the container's output with `docker logs`. The
@@ -124,6 +157,9 @@ Commits after that tag are fixes found when the code was reviewed for release:
   reward across all episodes (not per episode), and sets the user requirements
   after `reset()`, so the first action sees the previous requirements. It now
   reports when no positive-reward step is found instead of crashing.
+- **`MAKE_WITH_SDN_ORCHESTRA=0`** in the Orchestra simulation file selects the
+  distributed Orchestra baseline, and `1` selects the centralised scheduler. The
+  name is misleading.
 - **Fixed topology.** The high-level action set is written for the paper's
   10-node topology (`pairs` in `high_level_env.py`); other networks need it
   changed.
