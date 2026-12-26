@@ -1,7 +1,7 @@
 [submodule "contiki-ng"]
 	path = contiki-ng
 	url = https://github.com/fdojurado/contiki-ng.git
-	branch = develop
+	branch = MSF
 [submodule "iot-lab-contiki-ng"]
 	path = iot-lab-contiki-ng
 	url = https://github.com/fdojurado/iot-lab-contiki-ng.git

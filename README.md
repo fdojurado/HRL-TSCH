@@ -24,20 +24,90 @@ policies pick the cell (channel and timeslot) to add or remove.
 | `tutorials/reinforcement-learning/hrl/automated_results.py` | Runs the evaluation and writes results (`--model`, `--tsch_schedules_folder`, `--orchestra` for the baseline) |
 | `tutorials/reinforcement-learning/hrl/schedules*/` | TSCH schedules used in the paper's evaluation |
 
-The `*.json` files next to the scripts are the controller configurations. Set
-`contiki.source` to your own Contiki-NG-SDWSN checkout (the `contiki-ng`
-submodule) before running.
+The `*.json` files next to the scripts are the controller configurations.
+`docker.json` runs Cooja in Docker and is the one used below.
+
+## Quick start
+
+You need Git, Python 3.10 and Docker. The simulated nodes only compile for
+x86-64, so Cooja runs in a container. This also works on Apple Silicon Macs,
+where Docker emulates x86-64.
+
+**1. Get the code.** The `contiki-ng` submodule has the node firmware.
 
 ```bash
 git clone --recurse-submodules https://github.com/fdojurado/HRL-TSCH
 cd HRL-TSCH
+python3.10 -m venv .venv
+source .venv/bin/activate
 pip install -e .
 ```
+
+**2. Build the Cooja image.** It is the Contiki-NG image with Java 17.
+
+```bash
+docker build --platform linux/amd64 -t hrl-tsch-cooja docker
+```
+
+**3. Simulate one of the paper's schedules.** The three numbers in the file name
+are the weights for power, delay and throughput. This one favours low power.
+
+```bash
+cd tutorials/reinforcement-learning/hrl
+mkdir one-schedule
+cp "schedules/ts_(0.8, 0.1, 0.1).csv" one-schedule/
+python automated_results.py --cooja --config docker.json \
+    --contiki ../../../contiki-ng \
+    --tsch_schedules_folder one-schedule --output results
+python summarise.py results/*.csv
+```
+
+It simulates 40 minutes of network time, which took two to three minutes on an
+Apple M2 Pro. The log is written to `results/` at the end. Use
+`--tsch_schedules_folder schedules` to run the six schedules of the paper, one
+after the other.
+
+**4. Compare with Orchestra.** Add `--orchestra` and use another output folder.
+
+```bash
+python automated_results.py --cooja --orchestra --config docker.json \
+    --contiki ../../../contiki-ng \
+    --tsch_schedules_folder one-schedule --output results-orchestra
+python summarise.py results-orchestra/*.csv
+```
+
+One run of each gave:
+
+| | Packet loss | Latency | Power |
+|---|---|---|---|
+| HRL-TSCH (0.8, 0.1, 0.1) | 11.1 % | 139 ms | 9.01 mW |
+| Orchestra | 58.8 % | 216 ms | 8.08 mW |
+
+Your numbers will differ a little, because the time at which the controller
+installs the schedule depends on your computer.
+
+**5. Ask the pretrained agent for a schedule.** Cooja starts only to discover the
+network. The agent then builds a schedule for each of three sets of weights and
+prints it.
+
+```bash
+python hrl.py --env high_level --config docker.json \
+    --contiki ../../../contiki-ng \
+    --model ../../../sdwsn_controller/reinforcement_learning/hrl/pre_trained/high_level.zip
+```
+
+If a run seems stuck at "Simulation compilation error, starting over", stop it
+with Ctrl+C and read the end of the container's output with `docker logs`. The
+controller retries forever and does not show the compiler error.
 
 ## Paper version and known issues
 
 The exact code used for the paper is tagged
 [`tccn-2024`](https://github.com/fdojurado/HRL-TSCH/tree/tccn-2024).
+That tag points to an older `contiki-ng` commit without the simulation files.
+The firmware that matches the paper (12-byte packets, Orchestra slotframe of 11)
+is commit `b45e25df` of the `MSF` branch, which the submodule uses now.
+
 Commits after that tag are fixes found when the code was reviewed for release:
 
 - **Low-level observation (fixed after `tccn-2024`).** In the paper version,
